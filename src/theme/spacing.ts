@@ -1,0 +1,17 @@
+export const SPACING = {
+  none: 0,
+  xxs: 2,
+  xs: 4,
+  xsMd: 6,
+  sm: 8,
+  smMd: 10,
+  md: 12,
+  mdLg: 14,
+  lg: 16,
+  lgXl: 18,
+  xl: 20,
+  xxl: 24,
+  xxxl: 32,
+  section: 40,
+  huge: 48,
+} as const;
