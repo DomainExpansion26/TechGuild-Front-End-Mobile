@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Briefcase, Building2, LogOut, UserCheck, CheckCircle2 } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BrandLogo, NoticeBanner, PrimaryButton, SecondaryButton } from '../../components';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Briefcase, Building2, CheckCircle2, Lock, LogOut, UserCheck } from 'lucide-react-native';
+import {
+  AuthBackdrop,
+  BrandLogo,
+  NoticeBanner,
+  PrimaryButton,
+  SecondaryButton,
+} from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { authApi } from '../../services/api/modules/authApi';
 import { keychainStorage } from '../../services/storage';
@@ -10,35 +15,52 @@ import { showSnackbar, useAppDispatch } from '../../store';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACING } from '../../theme';
 import { getErrorMessage } from '../../utils';
 
+// Matches website order & copy (`APP_STRINGS.AUTH.ACCOUNT_TYPE`)
 const ACCOUNT_OPTIONS = [
   {
     id: 'individual',
-    title: 'Individual / Freelancer',
-    subtitle: 'Find quests, build your Guild rank, form parties, and receive escrow payouts.',
+    title: 'Individual',
+    subtitle: 'I am a freelancer or independent professional looking for projects and opportunities.',
+    points: [
+      'Work on exciting projects',
+      'Build your professional reputation',
+      'Grow your career',
+    ],
     icon: UserCheck,
-  },
-  {
-    id: 'client',
-    title: 'Client',
-    subtitle: 'Post quests, review applications, manage milestones, and fund escrow safely.',
-    icon: Briefcase,
   },
   {
     id: 'agency',
     title: 'Agency',
-    subtitle: 'Manage agency teams, clients, and multi-developer project engagements.',
+    subtitle: 'I represent an agency or company providing professional services.',
+    points: [
+      'Manage your team',
+      'Find new clients',
+      'Scale your business',
+    ],
     icon: Building2,
+  },
+  {
+    id: 'client',
+    title: 'Client',
+    subtitle: 'I am a business or individual looking to hire professionals for projects.',
+    points: [
+      'Post projects',
+      'Hire verified professionals',
+      'Get work done faster',
+    ],
+    icon: Briefcase,
   },
 ] as const;
 
 export const AccountTypeScreen: React.FC<{ onSelected?: () => void }> = ({ onSelected }) => {
-  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
   const { isAuthenticated, switchRole, updateUser, logout } = useAuth();
 
   const [selected, setSelected] = useState<'individual' | 'client' | 'agency' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedTitle = ACCOUNT_OPTIONS.find((t) => t.id === selected)?.title ?? '';
 
   const handleContinue = async () => {
     if (!selected) {
@@ -70,20 +92,15 @@ export const AccountTypeScreen: React.FC<{ onSelected?: () => void }> = ({ onSel
   };
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={[
-        styles.container,
-        { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xxl },
-      ]}
-    >
-      <BrandLogo size={30} />
-      <Text style={styles.title}>Choose your account type</Text>
-      <Text style={styles.subtitle}>
-        Select how you plan to use TechGuild. Your dashboard and tools will adapt automatically.
-      </Text>
+    <AuthBackdrop variant="verify" cardStyle={styles.card}>
+      <View style={styles.logoWrap}>
+        <BrandLogo size={26} monochrome />
+      </View>
 
-      {error ? <NoticeBanner tone="error" message={error} /> : null}
+      <Text style={styles.title}>Choose Your Account Type</Text>
+      <Text style={styles.subtitle}>Select the option that best describes you</Text>
+
+      {error ? <NoticeBanner tone="error" message={error} style={styles.errorBanner} /> : null}
 
       <View style={styles.list}>
         {ACCOUNT_OPTIONS.map((opt) => {
@@ -95,28 +112,41 @@ export const AccountTypeScreen: React.FC<{ onSelected?: () => void }> = ({ onSel
               onPress={() => setSelected(opt.id)}
               accessibilityRole="radio"
               accessibilityState={{ selected: active }}
-              style={[styles.card, active && styles.cardActive]}
+              style={[styles.optionCard, active && styles.optionCardActive]}
             >
-              <View style={[styles.iconBox, active && styles.iconBoxActive]}>
-                <Icon size={22} color={active ? COLORS.white : COLORS.brandBlue} />
+              <View style={styles.optionTop}>
+                <View style={[styles.iconBox, active && styles.iconBoxActive]}>
+                  <Icon size={22} color={active ? COLORS.white : COLORS.brandBlue} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.optionTitle}>{opt.title}</Text>
+                  <Text style={styles.optionSub}>{opt.subtitle}</Text>
+                </View>
+                <View style={[styles.radioOuter, active && styles.radioOuterActive]}>
+                  {active ? <View style={styles.radioInner} /> : null}
+                </View>
               </View>
-              <View style={styles.flex}>
-                <Text style={styles.cardTitle}>{opt.title}</Text>
-                <Text style={styles.cardSub}>{opt.subtitle}</Text>
+              <View style={styles.points}>
+                {opt.points.map((pt) => (
+                  <View key={pt} style={styles.pointRow}>
+                    <CheckCircle2 size={14} color={COLORS.brandBlue} />
+                    <Text style={styles.pointText}>{pt}</Text>
+                  </View>
+                ))}
               </View>
-              {active ? <CheckCircle2 size={22} color={COLORS.brandBlue} /> : null}
             </Pressable>
           );
         })}
       </View>
 
       <PrimaryButton
-        title="Continue"
+        title={selected ? `Continue as ${selectedTitle}` : 'Continue'}
         onPress={handleContinue}
         disabled={!selected}
         loading={loading}
-        size="lg"
+        style={styles.submitBtn}
       />
+
       {isAuthenticated ? (
         <SecondaryButton
           title="Sign Out"
@@ -125,46 +155,64 @@ export const AccountTypeScreen: React.FC<{ onSelected?: () => void }> = ({ onSel
             logout().catch(() => undefined);
           }}
           disabled={loading}
+          style={styles.signOutBtn}
         />
       ) : null}
-    </ScrollView>
+
+      <View style={styles.trustNote}>
+        <Lock size={13} color={COLORS.textSecondary} />
+        <Text style={styles.trustText}>Your information is safe and secure with us.</Text>
+      </View>
+    </AuthBackdrop>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
-  container: { paddingHorizontal: SPACING.lg, gap: SPACING.md },
+  card: {
+    paddingHorizontal: SPACING.xl,
+  },
   flex: { flex: 1 },
+  logoWrap: {
+    alignSelf: 'flex-start',
+    marginBottom: SPACING.md,
+  },
   title: {
-    fontSize: FONT_SIZE.title,
+    fontSize: 22,
     fontWeight: FONT_WEIGHT.bold,
-    color: COLORS.textHeading,
-    marginTop: SPACING.md,
+    color: COLORS.blackSoft,
+    lineHeight: 28,
   },
   subtitle: {
     fontSize: FONT_SIZE.sm,
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-    marginBottom: SPACING.sm,
+    color: '#59595D',
+    marginTop: 2,
+    marginBottom: SPACING.lg,
   },
-  list: { gap: SPACING.md, marginVertical: SPACING.md },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  errorBanner: { marginBottom: SPACING.md },
+  list: {
     gap: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  optionCard: {
     backgroundColor: COLORS.white,
     padding: SPACING.lg,
-    borderRadius: RADIUS.card,
+    borderRadius: RADIUS.xl,
     borderWidth: 1.5,
     borderColor: COLORS.borderLight,
+    gap: SPACING.md,
   },
-  cardActive: {
+  optionCardActive: {
     borderColor: COLORS.brandBlue,
     backgroundColor: COLORS.iceBlue,
   },
+  optionTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.md,
+  },
   iconBox: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.softBlue,
     alignItems: 'center',
@@ -173,15 +221,67 @@ const styles = StyleSheet.create({
   iconBoxActive: {
     backgroundColor: COLORS.brandBlue,
   },
-  cardTitle: {
+  optionTitle: {
     fontSize: FONT_SIZE.base,
     fontWeight: FONT_WEIGHT.bold,
     color: COLORS.textHeading,
   },
-  cardSub: {
+  optionSub: {
     fontSize: FONT_SIZE.xs,
     color: COLORS.textSecondary,
-    marginTop: 3,
-    lineHeight: 18,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  radioOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: COLORS.slate300,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  radioOuterActive: {
+    borderColor: COLORS.brandBlue,
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.brandBlue,
+  },
+  points: {
+    gap: 6,
+    paddingLeft: 2,
+  },
+  pointRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  pointText: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textBody,
+  },
+  submitBtn: {
+    height: 46,
+    borderRadius: RADIUS.md,
+  },
+  signOutBtn: {
+    marginTop: SPACING.smMd,
+    height: 44,
+    borderRadius: RADIUS.md,
+  },
+  trustNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: SPACING.md,
+  },
+  trustText: {
+    fontSize: FONT_SIZE.caption,
+    color: COLORS.textSecondary,
   },
 });

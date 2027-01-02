@@ -1,35 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Mail, Globe, Code2 } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowLeft, Lock, Mail } from 'lucide-react-native';
 import {
-  AppCard,
   AppTextInput,
+  AuthBackdrop,
+  AuthCheckbox,
   BrandLogo,
   Divider,
+  GitHubIcon,
+  GoogleIcon,
   NoticeBanner,
   PasswordInput,
   PrimaryButton,
-  SecondaryButton,
+  SocialAuthButton,
 } from '../../components';
 import { APP_CONFIG } from '../../constants/strings';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import { authApi } from '../../services/api/modules/authApi';
 import { launchOAuthFlow, OAuthProvider } from '../../services/auth/oauthLauncher';
-import { extractAuthTokens, extractRoleFromResponse, resolveAccountRole } from '../../services/auth/roleResolver';
+import {
+  extractAuthTokens,
+  extractRoleFromResponse,
+  resolveAccountRole,
+} from '../../services/auth/roleResolver';
 import { asyncStorage } from '../../services/storage';
 import { useAppDispatch, showSnackbar } from '../../store';
 import { setTwoFaChallenge } from '../../store/slices/authSlice';
-import { COLORS, FONT_SIZE, FONT_WEIGHT, SPACING } from '../../theme';
+import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACING } from '../../theme';
 import { getErrorMessage, isValidEmail } from '../../utils';
 import type { AuthStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
-  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
   const { login } = useAuth();
 
@@ -37,8 +42,9 @@ export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<'google' | 'github' | null>(null);
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isServerError, setIsServerError] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -69,6 +75,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const handleLogin = async () => {
     setFormError(null);
+    setIsServerError(false);
     setEmailError(null);
 
     const cleanEmail = email.trim().toLowerCase();
@@ -113,9 +120,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
 
       const roleHint = extractRoleFromResponse(res);
       const resolvedRole = await resolveAccountRole(accessToken, roleHint);
-      const pendingUser = await asyncStorage.getJson<{ name?: string; firstName?: string; lastName?: string }>(
-        APP_CONFIG.STORAGE_KEYS.PENDING_USER,
-      );
+      const pendingUser = await asyncStorage.getJson<{
+        name?: string;
+        firstName?: string;
+        lastName?: string;
+      }>(APP_CONFIG.STORAGE_KEYS.PENDING_USER);
 
       const userObj = {
         ...(res.user || res.data?.user || {}),
@@ -141,7 +150,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
         navigation.replace('AccountType', { email: cleanEmail });
       }
     } catch (err) {
-      // Check if backend returned a 2FA challenge inside an error response
       if (err instanceof ApiError && err.data && typeof err.data === 'object') {
         const d = err.data as Record<string, unknown>;
         const tempToken = (d.temporary_token ?? d.temporaryToken) as string | undefined;
@@ -156,8 +164,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
         }
       }
 
+      const status = err instanceof ApiError ? err.status : 0;
       const msg = getErrorMessage(err, 'Unable to sign in. Please try again.');
       const lower = msg.toLowerCase();
+      setIsServerError(status === 0 || status === 408 || status >= 500);
+
       if (
         err instanceof ApiError &&
         err.status === 401 &&
@@ -198,140 +209,225 @@ export const LoginScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={[
-        styles.container,
-        { paddingTop: insets.top + SPACING.xxl, paddingBottom: insets.bottom + SPACING.xxl },
-      ]}
-      keyboardShouldPersistTaps="handled"
+    <AuthBackdrop
+      variant="desk"
+      header={
+        navigation.canGoBack?.() ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+          >
+            <ArrowLeft size={18} color={COLORS.midnight} />
+          </Pressable>
+        ) : null
+      }
     >
-      <View style={styles.brandHeader}>
-        <BrandLogo size={32} />
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to your TechGuild account to continue</Text>
+      <View style={styles.logoWrap}>
+        <BrandLogo size={26} monochrome />
       </View>
 
-      <AppCard>
-        {formError ? <NoticeBanner tone="error" message={formError} /> : null}
+      <Text style={styles.title}>Welcome back</Text>
+      <Text style={styles.subtitle}>Log in to continue your journey.</Text>
 
-        <AppTextInput
-          label="Email Address"
-          placeholder="Enter your email address"
-          value={email}
-          onChangeText={(t) => {
-            setEmail(t);
-            setEmailError(null);
-          }}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          leftIcon={<Mail size={18} color={COLORS.textSecondary} />}
-          error={emailError}
-          required
-          testID="login-email-input"
-        />
-
-        <PasswordInput
-          label="Password"
-          placeholder="Enter your password"
-          value={password}
-          onChangeText={(t) => {
-            setPassword(t);
-            setFormError(null);
-          }}
-          required
-          testID="login-password-input"
-        />
-
-        <View style={styles.optionsRow}>
-          <View style={styles.rememberRow}>
-            <Switch
-              value={rememberMe}
-              onValueChange={setRememberMe}
-              trackColor={{ false: COLORS.slate200, true: COLORS.brandBlue }}
-              thumbColor={COLORS.white}
-              accessibilityLabel="Remember email"
-            />
-            <Text style={styles.rememberText}>Remember email</Text>
-          </View>
-          <Pressable onPress={() => navigation.navigate('ForgotPassword', { email: email.trim() })}>
-            <Text style={styles.linkText}>Forgot password?</Text>
-          </Pressable>
+      {formError ? (
+        <View style={styles.errorBox}>
+          <NoticeBanner tone="error" message={formError} style={styles.errorBanner} />
+          {!isServerError ? (
+            <Text style={styles.errorHint}>
+              Signed up with Google or need a password?{' '}
+              <Text
+                style={styles.inlineLink}
+                onPress={() => navigation.navigate('ForgotPassword', { email: email.trim() })}
+              >
+                Set or reset password
+              </Text>
+              {' · '}
+              <Text
+                style={styles.inlineLink}
+                onPress={() => navigation.navigate('EmailVerification', { email: email.trim() })}
+              >
+                Resend verification email
+              </Text>
+            </Text>
+          ) : null}
         </View>
+      ) : null}
 
-        <PrimaryButton
-          title="Sign In"
-          onPress={handleLogin}
-          loading={loading}
-          disabled={!email.trim() || !password || oauthLoading !== null}
-          testID="login-submit-button"
+      <View style={styles.socialStack}>
+        <SocialAuthButton
+          title="Continue with Google"
+          icon={<GoogleIcon size={18} />}
+          onPress={() => handleOAuth('google')}
+          loading={oauthLoading === 'google'}
+          disabled={loading || oauthLoading !== null}
         />
+        <SocialAuthButton
+          title="Continue with GitHub"
+          icon={<GitHubIcon size={18} />}
+          onPress={() => handleOAuth('github')}
+          loading={oauthLoading === 'github'}
+          disabled={loading || oauthLoading !== null}
+        />
+      </View>
 
-        <Divider label="OR CONTINUE WITH" style={{ marginVertical: SPACING.lg }} />
+      <Divider label="OR" style={styles.divider} />
 
-        <View style={styles.socialRow}>
-          <SecondaryButton
-            title="Google"
-            icon={<Globe size={18} color={COLORS.brandBlue} />}
-            onPress={() => handleOAuth('google')}
-            loading={oauthLoading === 'google'}
-            disabled={loading || oauthLoading !== null}
-            fullWidth={false}
-            style={styles.flex}
-          />
-          <SecondaryButton
-            title="GitHub"
-            icon={<Code2 size={18} color={COLORS.midnight} />}
-            onPress={() => handleOAuth('github')}
-            loading={oauthLoading === 'github'}
-            disabled={loading || oauthLoading !== null}
-            fullWidth={false}
-            style={styles.flex}
-          />
-        </View>
-      </AppCard>
+      <AppTextInput
+        label="Email Address"
+        placeholder="Enter your email"
+        value={email}
+        onChangeText={(t) => {
+          setEmail(t);
+          setEmailError(null);
+          setFormError(null);
+        }}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        leftIcon={<Mail size={16} color="#6A717D" />}
+        error={emailError}
+        containerStyle={styles.fieldGap}
+        testID="login-email-input"
+      />
+
+      <PasswordInput
+        label="Password"
+        placeholder="Enter your password"
+        value={password}
+        onChangeText={(t) => {
+          setPassword(t);
+          setFormError(null);
+        }}
+        leftIcon={<Lock size={16} color="#6A717D" />}
+        containerStyle={styles.fieldGapLast}
+        testID="login-password-input"
+      />
+
+      <View style={styles.optionsRow}>
+        <AuthCheckbox
+          checked={rememberMe}
+          onToggle={() => setRememberMe((prev) => !prev)}
+          label="Remember me"
+          accessibilityLabel="Remember me"
+          disabled={loading}
+        />
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => navigation.navigate('ForgotPassword', { email: email.trim() })}
+        >
+          <Text style={styles.linkText}>Forgot Password?</Text>
+        </Pressable>
+      </View>
+
+      <PrimaryButton
+        title="Log in"
+        onPress={handleLogin}
+        loading={loading}
+        disabled={!email.trim() || !password || oauthLoading !== null}
+        style={styles.submitBtn}
+        testID="login-submit-button"
+      />
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>Don&apos;t have an account? </Text>
-        <Pressable onPress={() => navigation.navigate('Register')}>
-          <Text style={styles.linkText}>Create Account</Text>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => navigation.navigate('Register')}
+        >
+          <Text style={styles.linkText}>Sign up</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </AuthBackdrop>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
-  container: { paddingHorizontal: SPACING.lg },
-  flex: { flex: 1 },
-  brandHeader: { marginBottom: SPACING.xl, gap: SPACING.xs },
-  title: {
-    fontSize: FONT_SIZE.titleLg,
-    fontWeight: FONT_WEIGHT.bold,
-    color: COLORS.textHeading,
-    marginTop: SPACING.md,
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  subtitle: { fontSize: FONT_SIZE.md, color: COLORS.textSecondary },
+  logoWrap: {
+    alignSelf: 'flex-start',
+    marginBottom: SPACING.md,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.blackSoft,
+    lineHeight: 28,
+  },
+  subtitle: {
+    fontSize: FONT_SIZE.md,
+    color: '#59595D',
+    marginTop: 2,
+    marginBottom: SPACING.lg,
+    lineHeight: 20,
+  },
+  errorBox: {
+    marginBottom: SPACING.md,
+  },
+  errorBanner: {
+    marginBottom: SPACING.xs,
+  },
+  errorHint: {
+    fontSize: FONT_SIZE.caption,
+    color: COLORS.redDark,
+    lineHeight: 16,
+    paddingHorizontal: SPACING.xs,
+  },
+  inlineLink: {
+    color: COLORS.brandBlue,
+    fontWeight: FONT_WEIGHT.semibold,
+    textDecorationLine: 'underline',
+  },
+  socialStack: {
+    gap: SPACING.smMd,
+  },
+  divider: {
+    marginVertical: SPACING.lg,
+  },
+  fieldGap: {
+    marginBottom: SPACING.md,
+  },
+  fieldGapLast: {
+    marginBottom: SPACING.md,
+  },
   optionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
     marginBottom: SPACING.lg,
   },
-  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  rememberText: { fontSize: FONT_SIZE.xs, color: COLORS.textBody },
   linkText: {
     fontSize: FONT_SIZE.sm,
     fontWeight: FONT_WEIGHT.semibold,
     color: COLORS.brandBlue,
   },
-  socialRow: { flexDirection: 'row', gap: SPACING.md },
+  submitBtn: {
+    height: 46,
+    borderRadius: RADIUS.md,
+  },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: SPACING.xl,
+    alignItems: 'center',
+    marginTop: SPACING.lg,
   },
-  footerText: { fontSize: FONT_SIZE.sm, color: COLORS.textSecondary },
+  footerText: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.blackSoft,
+    fontWeight: FONT_WEIGHT.medium,
+  },
 });

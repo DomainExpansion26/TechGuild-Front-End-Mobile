@@ -1,26 +1,32 @@
 import React, { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import { CheckCircle2, Mail } from 'lucide-react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeft, Mail } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  AppCard,
   AppTextInput,
+  AuthBackdrop,
+  BrandLogo,
+  Divider,
+  GitHubIcon,
+  GoogleIcon,
   NoticeBanner,
   PrimaryButton,
-  ScreenContainer,
-  ScreenHeader,
-  SecondaryButton,
+  SocialAuthButton,
 } from '../../components';
 import { authApi } from '../../services/api/modules/authApi';
+import { launchOAuthFlow, OAuthProvider } from '../../services/auth/oauthLauncher';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACING } from '../../theme';
 import { getErrorMessage, isValidEmail } from '../../utils';
 import type { AuthStackParamList } from '../../navigation/types';
+
+const MAIL_IMAGE = require('../../assets/images/mail.png');
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
 
 export const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   const [email, setEmail] = useState(route.params?.email || '');
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +40,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => 
     setLoading(true);
     try {
       await authApi.forgotPassword({ email: trimmed });
+      setEmail(trimmed);
       setSubmitted(true);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not send reset link. Please try again.'));
@@ -42,68 +49,200 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => 
     }
   };
 
+  const handleOAuth = async (provider: OAuthProvider) => {
+    setError(null);
+    setOauthLoading(provider);
+    try {
+      const callbackParams = await launchOAuthFlow(provider);
+      if (callbackParams) {
+        navigation.navigate('OAuthCallback', callbackParams);
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, `Failed to start ${provider} sign in.`));
+    } finally {
+      setOauthLoading(null);
+    }
+  };
+
   return (
-    <ScreenContainer scroll>
-      <ScreenHeader title="Forgot Password" onBack={() => navigation.goBack()} />
-      <View style={styles.container}>
-        <AppCard>
-          {submitted ? (
-            <View style={styles.successBox}>
-              <View style={styles.iconWrap}>
-                <CheckCircle2 size={36} color={COLORS.success} />
-              </View>
-              <Text style={styles.title}>Reset link sent</Text>
-              <Text style={styles.desc}>
-                If an account exists for {email.trim()}, we sent instructions to reset your password.
-              </Text>
-              <View style={styles.actions}>
-                <PrimaryButton
-                  title="Open Email App"
-                  onPress={() => Linking.openURL('mailto:').catch(() => undefined)}
-                />
-                <SecondaryButton title="Back to Sign In" onPress={() => navigation.navigate('Login')} />
-              </View>
-            </View>
-          ) : (
-            <>
-              <Text style={styles.title}>Reset your password</Text>
-              <Text style={styles.desc}>
-                Enter the email linked to your TechGuild account and we&apos;ll send you a reset link.
-              </Text>
-              {error ? <NoticeBanner tone="error" message={error} style={{ marginTop: SPACING.md }} /> : null}
-              <AppTextInput
-                label="Email Address"
-                placeholder="you@example.com"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                leftIcon={<Mail size={18} color={COLORS.textSecondary} />}
-                containerStyle={{ marginTop: SPACING.md }}
-                required
-              />
-              <PrimaryButton title="Send Reset Link" onPress={handleSubmit} loading={loading} />
-            </>
-          )}
-        </AppCard>
+    <AuthBackdrop
+      variant="desk"
+      header={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+        >
+          <ArrowLeft size={18} color={COLORS.midnight} />
+        </Pressable>
+      }
+    >
+      <View style={[styles.logoWrap, submitted && styles.logoCenter]}>
+        <BrandLogo size={26} monochrome />
       </View>
-    </ScreenContainer>
+
+      {submitted ? (
+        <View style={styles.successBox}>
+          <Image source={MAIL_IMAGE} style={styles.mailImg} resizeMode="contain" />
+          <Text style={[styles.title, styles.textCenter]}>Reset Link Sent!</Text>
+          <Text style={[styles.subtitle, styles.textCenter]}>
+            We&apos;ve sent a password reset link to{' '}
+            <Text style={styles.emailHighlight}>{email.trim()}</Text>
+          </Text>
+          <PrimaryButton
+            title="Open Email App"
+            onPress={() => Linking.openURL('mailto:').catch(() => undefined)}
+            style={styles.submitBtn}
+          />
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Remember your password? </Text>
+            <Pressable hitSlop={8} onPress={() => navigation.navigate('Login')}>
+              <Text style={styles.linkText}>Log In</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <>
+          <Text style={styles.title}>Forgot Password?</Text>
+          <Text style={styles.subtitle}>
+            Enter your email address and we&apos;ll send you a link to reset your password.
+          </Text>
+
+          {error ? <NoticeBanner tone="error" message={error} style={styles.errorBanner} /> : null}
+
+          <AppTextInput
+            label="Email Address"
+            placeholder="Enter your email"
+            value={email}
+            onChangeText={(t) => {
+              setEmail(t);
+              setError(null);
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            leftIcon={<Mail size={16} color="#6A717D" />}
+            containerStyle={styles.fieldGap}
+          />
+
+          <PrimaryButton
+            title={loading ? 'Sending link...' : 'Send Reset Link'}
+            onPress={handleSubmit}
+            loading={loading}
+            disabled={oauthLoading !== null}
+            style={styles.submitBtn}
+          />
+
+          <Divider label="OR" style={styles.divider} />
+
+          <View style={styles.socialStack}>
+            <SocialAuthButton
+              title="Continue with Google"
+              icon={<GoogleIcon size={18} />}
+              onPress={() => handleOAuth('google')}
+              loading={oauthLoading === 'google'}
+              disabled={loading || oauthLoading !== null}
+            />
+            <SocialAuthButton
+              title="Continue with GitHub"
+              icon={<GitHubIcon size={18} />}
+              onPress={() => handleOAuth('github')}
+              loading={oauthLoading === 'github'}
+              disabled={loading || oauthLoading !== null}
+            />
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Remember your password? </Text>
+            <Pressable hitSlop={8} onPress={() => navigation.navigate('Login')}>
+              <Text style={styles.linkText}>Log In</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+    </AuthBackdrop>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { padding: SPACING.lg },
-  successBox: { alignItems: 'center' },
-  iconWrap: {
-    width: 68,
-    height: 68,
+  backBtn: {
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.greenPale,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.9)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  logoWrap: {
+    alignSelf: 'flex-start',
     marginBottom: SPACING.md,
   },
-  title: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading },
-  desc: { fontSize: FONT_SIZE.sm, color: COLORS.textSecondary, marginTop: SPACING.xs, lineHeight: 20, textAlign: 'left' },
-  actions: { width: '100%', gap: SPACING.md, marginTop: SPACING.lg },
+  logoCenter: {
+    alignSelf: 'center',
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.blackSoft,
+    lineHeight: 28,
+  },
+  subtitle: {
+    fontSize: FONT_SIZE.md,
+    color: '#59595D',
+    marginTop: 4,
+    marginBottom: SPACING.lg,
+    lineHeight: 20,
+  },
+  textCenter: {
+    textAlign: 'center',
+  },
+  errorBanner: {
+    marginBottom: SPACING.md,
+  },
+  fieldGap: {
+    marginBottom: SPACING.md,
+  },
+  submitBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: RADIUS.md,
+  },
+  divider: {
+    marginVertical: SPACING.lg,
+  },
+  socialStack: {
+    gap: SPACING.smMd,
+  },
+  successBox: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  mailImg: {
+    width: 140,
+    height: 96,
+    marginBottom: SPACING.md,
+  },
+  emailHighlight: {
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.brandBlue,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: SPACING.lg,
+  },
+  footerText: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.blackSoft,
+    fontWeight: FONT_WEIGHT.medium,
+  },
+  linkText: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.brandBlue,
+  },
 });

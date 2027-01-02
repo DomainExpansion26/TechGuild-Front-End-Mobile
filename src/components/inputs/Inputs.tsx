@@ -243,9 +243,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.borderInput,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
-    minHeight: 48,
+    gap: SPACING.sm,
+    minHeight: 46,
   },
   multilineWrap: {
     minHeight: 100,
@@ -267,12 +268,15 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.md,
     color: COLORS.textPrimary,
     paddingVertical: SPACING.sm,
+    paddingHorizontal: 0,
+    includeFontPadding: false,
   },
   multilineInput: {
     minHeight: 80,
   },
   sideIcon: {
-    marginHorizontal: SPACING.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorText: {
     fontSize: FONT_SIZE.xs,

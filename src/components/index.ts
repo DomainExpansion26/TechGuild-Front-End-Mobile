@@ -1,4 +1,11 @@
 export { BrandLogo, TechGuildMark } from './common/BrandLogo';
+export {
+  GoogleIcon,
+  GitHubIcon,
+  SocialAuthButton,
+  AuthCheckbox,
+  AuthBackdrop,
+} from './common/AuthIcons';
 export { PrimaryButton, SecondaryButton, DangerButton, IconButton } from './buttons/Buttons';
 export { AppTextInput, PasswordInput, OtpInput, SearchBar, ToggleRow } from './inputs/Inputs';
 export {

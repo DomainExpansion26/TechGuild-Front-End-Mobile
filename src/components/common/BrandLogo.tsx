@@ -1,7 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, SPACING } from '../../theme';
+
+const BRAND_MARK = require('../../assets/images/brand-mark.png');
 
 interface TechGuildMarkProps {
   size?: number;
@@ -28,17 +30,40 @@ export const TechGuildMark: React.FC<TechGuildMarkProps> = ({
 interface BrandLogoProps {
   size?: number;
   inverted?: boolean;
+  /** Matches website Auth/Nav monochrome wordmark when true; dark+blue split when false. */
+  monochrome?: boolean;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 28, inverted = false }) => (
-  <View style={styles.row} accessibilityRole="image" accessibilityLabel="TechGuild">
-    <TechGuildMark size={size} color={inverted ? COLORS.white : COLORS.navyBlue} />
-    <Text style={[styles.text, { fontSize: size * 0.78 }]}>
-      <Text style={{ color: inverted ? COLORS.white : COLORS.midnight }}>Tech</Text>
-      <Text style={{ color: inverted ? COLORS.lightBlue : COLORS.brandBlue }}>Guild</Text>
-    </Text>
-  </View>
-);
+export const BrandLogo: React.FC<BrandLogoProps> = ({
+  size = 28,
+  inverted = false,
+  monochrome = false,
+}) => {
+  const guildColor = inverted
+    ? monochrome
+      ? COLORS.white
+      : COLORS.lightBlue
+    : monochrome
+    ? COLORS.blackSoft
+    : COLORS.brandBlue;
+
+  return (
+    <View style={styles.row} accessibilityRole="image" accessibilityLabel="TechGuild">
+      <Image
+        source={BRAND_MARK}
+        resizeMode="contain"
+        style={[
+          { width: size, height: size },
+          inverted ? { tintColor: COLORS.white } : null,
+        ]}
+      />
+      <Text style={[styles.text, { fontSize: Math.round(size * 0.78) }]}>
+        <Text style={{ color: inverted ? COLORS.white : COLORS.blackSoft }}>Tech</Text>
+        <Text style={{ color: guildColor }}>Guild</Text>
+      </Text>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   row: {
@@ -50,5 +75,6 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHT.bold,
     fontSize: FONT_SIZE.xxl,
     letterSpacing: -0.4,
+    includeFontPadding: false,
   },
 });

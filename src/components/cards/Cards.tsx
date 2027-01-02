@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -8,10 +9,12 @@ import {
   ViewStyle,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { ShieldCheck, Sparkles, ChevronRight } from 'lucide-react-native';
+import { Check, MapPin, Shield, ShieldCheck, Sparkles, Star, ChevronRight } from 'lucide-react-native';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SHADOWS, SPACING } from '../../theme';
 import { getRankProgress } from '../../constants/ranks';
 import { getInitials } from '../../utils/validators';
+
+const BRAND_MARK = require('../../assets/images/brand-mark.png');
 
 export const AppCard: React.FC<{
   children: React.ReactNode;
@@ -120,18 +123,55 @@ export const GuildCard: React.FC<{
   verified?: boolean;
   skills?: string[];
   memberSince?: string;
-}> = ({ name, headline, guildId = 'TG-PENDING', location, points, verified, skills = [], memberSince }) => {
+  starRating?: number;
+}> = ({
+  name,
+  headline,
+  guildId = 'TG-PENDING',
+  location,
+  points,
+  verified,
+  skills = [],
+  memberSince,
+  starRating = 4,
+}) => {
   const { current } = getRankProgress(points);
   return (
     <LinearGradient
-      colors={[COLORS.midnight, COLORS.deepNavy, COLORS.brandBlue]}
+      colors={['#092055', '#0D2C6E', '#0F3984', '#124095']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.guildCard}
     >
+      {/* Subtle watermark rank letter on the right matching website GuildCard.jsx */}
+      <View pointerEvents="none" style={styles.guildWatermark}>
+        <Text style={styles.guildWatermarkText}>{current.code}</Text>
+      </View>
+
+      {/* Top Header: TechGuild mark + GUILD CARD label */}
+      <View style={styles.guildHeaderRow}>
+        <View style={styles.guildBrandRow}>
+          <Image
+            source={BRAND_MARK}
+            resizeMode="contain"
+            style={styles.guildBrandMark}
+          />
+          <Text style={styles.guildBrandText}>TechGuild</Text>
+        </View>
+        <Text style={styles.guildCardTag}>GUILD CARD</Text>
+      </View>
+
+      {/* Body */}
       <View style={styles.guildTop}>
-        <View style={styles.guildAvatar}>
-          <Text style={styles.guildInitials}>{getInitials(name)}</Text>
+        <View style={styles.guildAvatarWrap}>
+          <View style={styles.guildAvatar}>
+            <Text style={styles.guildInitials}>{getInitials(name)}</Text>
+          </View>
+          {verified ? (
+            <View style={styles.guildAvatarCheck}>
+              <Check size={10} color={COLORS.white} strokeWidth={3} />
+            </View>
+          ) : null}
         </View>
         <View style={styles.guildIdentity}>
           <Text style={styles.guildName} numberOfLines={1}>
@@ -140,21 +180,33 @@ export const GuildCard: React.FC<{
           <Text style={styles.guildHeadline} numberOfLines={1}>
             {headline || 'TechGuild Verified Talent'}
           </Text>
-        </View>
-        <View style={styles.guildRankChip}>
-          <Text style={styles.guildRankCode}>{current.code}</Text>
+          <View style={styles.guildStarsRow}>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Star
+                key={i}
+                size={11}
+                color={i < starRating ? '#FFC107' : '#3B82F6'}
+                fill={i < starRating ? '#FFC107' : 'transparent'}
+              />
+            ))}
+          </View>
+          {verified ? (
+            <View style={[styles.verifiedPill, { marginTop: 6, alignSelf: 'flex-start' }]}>
+              <Shield size={10} color={COLORS.white} />
+              <Text style={[styles.verifiedPillText, { color: COLORS.white }]}>VERIFIED MEMBER</Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.guildMetaRow}>
-        <Text style={styles.guildIdText}>{guildId}</Text>
-        {verified ? (
-          <View style={styles.verifiedPill}>
-            <ShieldCheck size={12} color={COLORS.greenLight} />
-            <Text style={styles.verifiedPillText}>VERIFIED</Text>
-          </View>
-        ) : null}
-      </View>
+      {location ? (
+        <View style={styles.guildLocRow}>
+          <MapPin size={12} color={COLORS.lightBlue} />
+          <Text style={styles.guildLocText} numberOfLines={1}>
+            {location}
+          </Text>
+        </View>
+      ) : null}
 
       {skills.length > 0 ? (
         <View style={styles.guildSkills}>
@@ -167,8 +219,14 @@ export const GuildCard: React.FC<{
       ) : null}
 
       <View style={styles.guildFooter}>
-        <Text style={styles.guildFooterText}>{location || 'Global'}</Text>
-        <Text style={styles.guildFooterText}>{points} TP{memberSince ? ` · Since ${memberSince}` : ''}</Text>
+        <View>
+          <Text style={styles.guildFootLabel}>GUILD ID</Text>
+          <Text style={styles.guildFootValue}>{guildId}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={styles.guildFootLabel}>{memberSince ? 'MEMBER SINCE' : 'TRUST POINTS'}</Text>
+          <Text style={styles.guildFootValue}>{memberSince || `${points} TP`}</Text>
+        </View>
       </View>
     </LinearGradient>
   );
@@ -405,20 +463,76 @@ const styles = StyleSheet.create({
   guildCard: {
     borderRadius: RADIUS.modal,
     padding: SPACING.lg,
+    overflow: 'hidden',
     ...SHADOWS.md,
+  },
+  guildWatermark: {
+    position: 'absolute',
+    right: 18,
+    top: 34,
+    opacity: 0.14,
+  },
+  guildWatermarkText: {
+    fontSize: 96,
+    fontWeight: FONT_WEIGHT.bold,
+    color: '#FDE68A',
+    includeFontPadding: false,
+  },
+  guildHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
+  },
+  guildBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  guildBrandMark: {
+    width: 18,
+    height: 18,
+    tintColor: COLORS.white,
+  },
+  guildBrandText: {
+    color: COLORS.white,
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.bold,
+  },
+  guildCardTag: {
+    color: 'rgba(219,234,254,0.8)',
+    fontSize: 10,
+    fontWeight: FONT_WEIGHT.bold,
+    letterSpacing: 1.8,
   },
   guildTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
   },
+  guildAvatarWrap: {
+    position: 'relative',
+  },
   guildAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.4)',
+    width: 58,
+    height: 58,
+    borderRadius: RADIUS.xlMd,
+    backgroundColor: 'rgba(15, 31, 61, 0.72)',
+    borderWidth: 2,
+    borderColor: 'rgba(99, 102, 241, 0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guildAvatarCheck: {
+    position: 'absolute',
+    bottom: -3,
+    right: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: COLORS.blue,
+    borderWidth: 2,
+    borderColor: '#0D2C6E',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -436,34 +550,25 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHT.bold,
   },
   guildHeadline: {
-    color: COLORS.lightBlue,
+    color: '#93C5FD',
     fontSize: FONT_SIZE.xs,
     marginTop: 2,
+    fontWeight: FONT_WEIGHT.medium,
   },
-  guildRankChip: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.md,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guildRankCode: {
-    color: COLORS.white,
-    fontSize: FONT_SIZE.md,
-    fontWeight: FONT_WEIGHT.bold,
-  },
-  guildMetaRow: {
+  guildStarsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: 3,
+    marginTop: 5,
+  },
+  guildLocRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
     marginTop: SPACING.md,
   },
-  guildIdText: {
+  guildLocText: {
     color: COLORS.lightBlue,
     fontSize: FONT_SIZE.xs,
-    letterSpacing: 0.8,
-    fontWeight: FONT_WEIGHT.semibold,
   },
   guildSkills: {
     flexDirection: 'row',
@@ -473,6 +578,8 @@ const styles = StyleSheet.create({
   },
   guildSkillPill: {
     backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACING.smMd,
     paddingVertical: 4,
@@ -485,13 +592,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingTop: SPACING.smMd,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.2)',
+    borderTopColor: 'rgba(255,255,255,0.22)',
   },
-  guildFooterText: {
-    color: COLORS.lightBlue,
-    fontSize: FONT_SIZE.caption,
+  guildFootLabel: {
+    color: 'rgba(219,234,254,0.72)',
+    fontSize: 9,
+    fontWeight: FONT_WEIGHT.bold,
+    letterSpacing: 1,
+  },
+  guildFootValue: {
+    color: COLORS.white,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.bold,
+    marginTop: 2,
   },
   statusBadge: {
     paddingHorizontal: SPACING.smMd,

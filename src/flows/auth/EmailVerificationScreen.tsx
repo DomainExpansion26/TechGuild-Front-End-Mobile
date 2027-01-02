@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import { MailCheck } from 'lucide-react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  AppCard,
+  AuthBackdrop,
+  BrandLogo,
   NoticeBanner,
   PrimaryButton,
-  ScreenContainer,
-  ScreenHeader,
   SecondaryButton,
 } from '../../components';
 import { APP_CONFIG } from '../../constants/strings';
@@ -17,6 +16,8 @@ import { showSnackbar, useAppDispatch } from '../../store';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACING } from '../../theme';
 import { getErrorMessage } from '../../utils';
 import type { AuthStackParamList } from '../../navigation/types';
+
+const MAIL_COMMENT_IMAGE = require('../../assets/images/mail-comment.png');
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'EmailVerification'>;
 
@@ -63,72 +64,143 @@ export const EmailVerificationScreen: React.FC<Props> = ({ navigation, route }) 
   };
 
   return (
-    <ScreenContainer>
-      <ScreenHeader title="Verify Email" onBack={() => navigation.goBack()} />
-      <View style={styles.content}>
-        <AppCard style={styles.card}>
-          <View style={styles.iconWrap}>
-            <MailCheck size={36} color={COLORS.brandBlue} />
-          </View>
-          <Text style={styles.title}>Check your inbox</Text>
-          <Text style={styles.desc}>
-            We sent a verification link to{' '}
-            <Text style={styles.email}>{email || 'your email address'}</Text>. Tap the link in that email to activate your account and earn +10 Trust Points.
-          </Text>
-
-          <NoticeBanner
-            tone="info"
-            message="The link opens directly inside TechGuild when tapped from your phone."
-            style={{ width: '100%', marginTop: SPACING.md }}
-          />
-
-          <View style={styles.actions}>
-            <PrimaryButton
-              title="I've verified my email — Sign In"
-              onPress={() =>
-                navigation.replace('Login', {
-                  email,
-                  message: 'Please sign in after verifying your email to continue.',
-                })
-              }
-            />
-            <SecondaryButton
-              title={cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Verification Email'}
-              onPress={handleResend}
-              loading={loading}
-              disabled={cooldown > 0 || !email}
-            />
-            <SecondaryButton
-              title="Open Email App"
-              onPress={() => Linking.openURL('mailto:').catch(() => undefined)}
-            />
-          </View>
-        </AppCard>
+    <AuthBackdrop
+      variant="verify"
+      header={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+        >
+          <ArrowLeft size={18} color={COLORS.midnight} />
+        </Pressable>
+      }
+      cardStyle={styles.card}
+    >
+      <View style={styles.logoWrap}>
+        <BrandLogo size={26} monochrome />
       </View>
-    </ScreenContainer>
+
+      <Image source={MAIL_COMMENT_IMAGE} style={styles.illust} resizeMode="contain" />
+
+      <Text style={styles.title}>Verify Your Email To Continue.</Text>
+      <Text style={styles.desc}>
+        We just sent an email to{' '}
+        <Text style={styles.email}>{email || 'your registered email'}</Text>.
+        {'\n'}Please check your email and tap the link provided to verify your address.
+      </Text>
+
+      <NoticeBanner
+        tone="info"
+        message="Tip: If you don't see the email within 1–2 minutes, please check your Spam / Junk or Promotions folder."
+        style={styles.tipBanner}
+      />
+
+      <View style={styles.actions}>
+        <PrimaryButton
+          title="Open Email App"
+          onPress={() => Linking.openURL('mailto:').catch(() => undefined)}
+          style={styles.btn}
+        />
+        <SecondaryButton
+          title={cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend verification email'}
+          onPress={handleResend}
+          loading={loading}
+          disabled={cooldown > 0 || !email}
+          style={styles.btn}
+        />
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          navigation.replace('Login', {
+            email,
+            message: 'Please sign in after verifying your email to continue.',
+          })
+        }
+        style={styles.alreadyLink}
+      >
+        <Text style={styles.linkText}>I&apos;ve already clicked the email link</Text>
+      </Pressable>
+
+      <Text style={styles.trustText}>
+        Build trust, unlock more opportunities,{'\n'}Earn Trust Points!
+      </Text>
+    </AuthBackdrop>
   );
 };
 
 const styles = StyleSheet.create({
-  content: { flex: 1, padding: SPACING.lg, justifyContent: 'center' },
-  card: { alignItems: 'center', padding: SPACING.xl },
-  iconWrap: {
-    width: 72,
-    height: 72,
+  backBtn: {
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.iceBlue,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.9)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  card: {
+    alignItems: 'center',
+  },
+  logoWrap: {
+    alignSelf: 'center',
     marginBottom: SPACING.md,
   },
-  title: { fontSize: FONT_SIZE.title, fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading },
+  illust: {
+    width: 120,
+    height: 88,
+    marginBottom: SPACING.md,
+  },
+  title: {
+    fontSize: 21,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.blackSoft,
+    textAlign: 'center',
+    lineHeight: 27,
+  },
   desc: {
     fontSize: FONT_SIZE.sm,
-    color: COLORS.textSecondary,
+    color: '#59595D',
     textAlign: 'center',
     lineHeight: 20,
     marginTop: SPACING.sm,
   },
-  email: { fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading },
-  actions: { width: '100%', gap: SPACING.md, marginTop: SPACING.lg },
+  email: {
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.blackSoft,
+  },
+  tipBanner: {
+    width: '100%',
+    marginTop: SPACING.lg,
+    marginBottom: 0,
+  },
+  actions: {
+    width: '100%',
+    gap: SPACING.smMd,
+    marginTop: SPACING.lg,
+  },
+  btn: {
+    height: 46,
+    borderRadius: RADIUS.md,
+  },
+  alreadyLink: {
+    marginTop: SPACING.lg,
+    paddingVertical: SPACING.xs,
+  },
+  linkText: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.brandBlue,
+  },
+  trustText: {
+    marginTop: SPACING.md,
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
 });

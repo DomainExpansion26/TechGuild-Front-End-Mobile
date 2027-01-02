@@ -1,24 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ShieldCheck } from 'lucide-react-native';
+import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  AppCard,
+  AuthBackdrop,
+  BrandLogo,
   NoticeBanner,
   OtpInput,
   PrimaryButton,
-  ScreenContainer,
-  ScreenHeader,
 } from '../../components';
 import { APP_CONFIG } from '../../constants/strings';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import { twoFaApi } from '../../services/api/modules/twoFaApi';
-import { extractAuthTokens, extractRoleFromResponse, resolveAccountRole } from '../../services/auth/roleResolver';
+import {
+  extractAuthTokens,
+  extractRoleFromResponse,
+  resolveAccountRole,
+} from '../../services/auth/roleResolver';
 import { asyncStorage } from '../../services/storage';
 import { showSnackbar, useAppDispatch, useAppSelector } from '../../store';
 import { setTwoFaChallenge } from '../../store/slices/authSlice';
-import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACING } from '../../theme';
+import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SHADOWS, SPACING } from '../../theme';
 import { getErrorMessage } from '../../utils';
 import type { AuthStackParamList } from '../../navigation/types';
 
@@ -121,76 +124,102 @@ export const TwoFactorScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <ScreenContainer scroll>
-      <ScreenHeader title="Two-Factor Verification" onBack={() => navigation.goBack()} />
-      <View style={styles.container}>
-        <AppCard>
-          <View style={styles.iconWrap}>
-            <ShieldCheck size={32} color={COLORS.brandBlue} />
-          </View>
-          <Text style={styles.title}>Security check</Text>
-          <Text style={styles.subtitle}>
-            {mode === 'authenticator'
-              ? 'Enter the 6-digit code from your authenticator app.'
-              : 'Enter one of your 9-character single-use recovery codes.'}
-          </Text>
-
-          <View style={styles.modeRow}>
-            <Pressable
-              onPress={() => {
-                setMode('authenticator');
-                setCode('');
-                setError(null);
-              }}
-              style={[styles.modeBtn, mode === 'authenticator' && styles.modeBtnActive]}
-            >
-              <Text style={[styles.modeText, mode === 'authenticator' && styles.modeTextActive]}>
-                Authenticator App
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                setMode('recovery');
-                setCode('');
-                setError(null);
-              }}
-              style={[styles.modeBtn, mode === 'recovery' && styles.modeBtnActive]}
-            >
-              <Text style={[styles.modeText, mode === 'recovery' && styles.modeTextActive]}>
-                Recovery Code
-              </Text>
-            </Pressable>
-          </View>
-
-          {error ? <NoticeBanner tone="error" message={error} /> : null}
-
-          <View style={{ marginVertical: SPACING.lg }}>
-            <OtpInput
-              value={code}
-              onChange={setCode}
-              length={requiredLength}
-              numeric={mode === 'authenticator'}
-            />
-          </View>
-
-          <PrimaryButton
-            title="Verify & Continue"
-            onPress={handleVerify}
-            loading={loading}
-            disabled={code.length !== requiredLength}
-          />
-        </AppCard>
+    <AuthBackdrop
+      variant="desk"
+      header={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+        >
+          <ArrowLeft size={18} color={COLORS.midnight} />
+        </Pressable>
+      }
+    >
+      <View style={styles.logoWrap}>
+        <BrandLogo size={26} monochrome />
       </View>
-    </ScreenContainer>
+
+      <View style={styles.iconWrap}>
+        <ShieldCheck size={28} color={COLORS.brandBlue} />
+      </View>
+
+      <Text style={styles.title}>Enter your code</Text>
+      <Text style={styles.subtitle}>
+        {mode === 'authenticator'
+          ? 'Enter the 6-digit code from your Authenticator app.'
+          : 'Enter one of your 9-character single-use recovery codes.'}
+      </Text>
+
+      <View style={styles.modeRow}>
+        <Pressable
+          onPress={() => {
+            setMode('authenticator');
+            setCode('');
+            setError(null);
+          }}
+          style={[styles.modeBtn, mode === 'authenticator' && styles.modeBtnActive]}
+        >
+          <Text style={[styles.modeText, mode === 'authenticator' && styles.modeTextActive]}>
+            Authenticator App
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            setMode('recovery');
+            setCode('');
+            setError(null);
+          }}
+          style={[styles.modeBtn, mode === 'recovery' && styles.modeBtnActive]}
+        >
+          <Text style={[styles.modeText, mode === 'recovery' && styles.modeTextActive]}>
+            Recovery Code
+          </Text>
+        </Pressable>
+      </View>
+
+      {error ? <NoticeBanner tone="error" message={error} style={styles.banner} /> : null}
+
+      <View style={styles.otpWrap}>
+        <OtpInput
+          value={code}
+          onChange={setCode}
+          length={requiredLength}
+          numeric={mode === 'authenticator'}
+        />
+      </View>
+
+      <PrimaryButton
+        title={loading ? 'Verifying...' : 'Verify & Continue'}
+        onPress={handleVerify}
+        loading={loading}
+        disabled={code.length !== requiredLength}
+        style={styles.submitBtn}
+      />
+    </AuthBackdrop>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { padding: SPACING.lg },
-  iconWrap: {
-    width: 60,
-    height: 60,
+  backBtn: {
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoWrap: {
+    alignSelf: 'center',
+    marginBottom: SPACING.md,
+  },
+  iconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: COLORS.iceBlue,
     alignItems: 'center',
     justifyContent: 'center',
@@ -198,21 +227,22 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   title: {
-    fontSize: FONT_SIZE.xl,
+    fontSize: 22,
     fontWeight: FONT_WEIGHT.bold,
-    color: COLORS.textHeading,
+    color: COLORS.blackSoft,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: FONT_SIZE.sm,
-    color: COLORS.textSecondary,
+    color: '#59595D',
     textAlign: 'center',
-    marginTop: SPACING.xs,
+    marginTop: 4,
+    lineHeight: 20,
   },
   modeRow: {
     flexDirection: 'row',
     backgroundColor: COLORS.slate100,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     padding: 4,
     marginTop: SPACING.lg,
     gap: 4,
@@ -220,12 +250,16 @@ const styles = StyleSheet.create({
   modeBtn: {
     flex: 1,
     paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
   },
   modeBtnActive: {
     backgroundColor: COLORS.white,
+    ...SHADOWS.xs,
   },
   modeText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold, color: COLORS.textSecondary },
   modeTextActive: { color: COLORS.brandBlue },
+  banner: { marginTop: SPACING.md, marginBottom: 0 },
+  otpWrap: { marginVertical: SPACING.xl },
+  submitBtn: { height: 46, borderRadius: RADIUS.md },
 });
