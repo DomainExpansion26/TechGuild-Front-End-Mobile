@@ -16,7 +16,11 @@ import {
   toneForStatus,
 } from '../../components';
 import { APP_CONFIG, INDIAN_BANKS } from '../../constants/strings';
-import { verificationApi, VerificationStatusResponse } from '../../services/api/modules/verificationApi';
+import {
+  verificationApi,
+  VerificationStatusResponse,
+  VerificationUploadDocType,
+} from '../../services/api/modules/verificationApi';
 import { pickDocumentFile, validatePickedFile } from '../../services/files/fileService';
 import { showSnackbar, useAppDispatch } from '../../store';
 import { UploadedFileAsset } from '../../types/models';
@@ -31,13 +35,20 @@ import {
 } from '../../utils';
 
 const STEPS = ['Business', 'Docs', 'Bank', 'Review'];
-const DOC_TYPES = [
-  { id: 'gst', label: 'GST Certificate' },
-  { id: 'incorporation', label: 'Incorporation Certificate' },
-  { id: 'pan', label: 'Company PAN' },
-  { id: 'registration', label: 'Business Registration' },
-] as const;
+const DOC_TYPES: Array<{ id: VerificationUploadDocType; label: string }> = [
+  { id: 'gst_certificate', label: 'GST Certificate' },
+  { id: 'incorporation_certificate', label: 'Incorporation Certificate' },
+  { id: 'pan_card', label: 'Company PAN' },
+  { id: 'business_registration', label: 'Business Registration' },
+];
 
+/**
+ * 4-step Business / Agency Verification flow wired to live OpenAPI 3.1.0 endpoints:
+ * 1. PUT /v1/verification/business/info
+ * 2. POST /v1/verification/upload (document_type + file)
+ * 3. PUT /v1/verification/bank-details
+ * 4. POST /v1/verification/submit
+ */
 export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const dispatch = useAppDispatch();
   const [loadingStatus, setLoadingStatus] = useState(true);
@@ -49,7 +60,7 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [website, setWebsite] = useState('');
   const [country, setCountry] = useState('India');
-  const [docs, setDocs] = useState<Record<string, UploadedFileAsset | undefined>>({});
+  const [docs, setDocs] = useState<Partial<Record<VerificationUploadDocType, UploadedFileAsset>>>({});
   const [bankName, setBankName] = useState<string>(INDIAN_BANKS[0]);
   const [accountHolderName, setAccountHolderName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
@@ -80,12 +91,10 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
   const isPending = currentStatus === 'pending' || currentStatus === 'under_review';
   const isRejected = currentStatus === 'rejected';
 
-  const pickDoc = async (key: string) => {
+  const pickDoc = async (key: VerificationUploadDocType) => {
     try {
       const file = await pickDocumentFile({ allowImages: true });
-      if (!file) {
-        return;
-      }
+      if (!file) return;
       const err = validatePickedFile(file, {
         maxBytes: APP_CONFIG.FILE_LIMITS.KYC_BUSINESS_MAX_BYTES,
       });
@@ -94,7 +103,7 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
         return;
       }
       setError(null);
-      if (key === 'cheque') {
+      if (key === 'cancelled_cheque') {
         setChequeFile(file);
       } else {
         setDocs((prev) => ({ ...prev, [key]: file }));
@@ -106,8 +115,8 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
 
   const validateStep = (): string | null => {
     if (step === 0) {
-      if (!companyName.trim() || !registrationNumber.trim()) {
-        return 'Company name and registration number are required.';
+      if (!companyName.trim()) {
+        return 'Company name is required.';
       }
       if (!isValidGst(gstNumber)) {
         return 'Enter a valid 15-character GSTIN.';
@@ -115,7 +124,7 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
       if (!isValidPan(panNumber)) {
         return 'Enter a valid 10-character PAN.';
       }
-      if (!isValidUrl(website)) {
+      if (website.trim() && !isValidUrl(website)) {
         return 'Website must start with http:// or https://.';
       }
     }
@@ -143,29 +152,39 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
     setError(null);
     setSubmitting(true);
     try {
-      const fields: Record<string, string | UploadedFileAsset | undefined> = {
-        companyName: companyName.trim(),
-        gstNumber: gstNumber.trim().toUpperCase(),
-        panNumber: panNumber.trim().toUpperCase(),
-        registrationNumber: registrationNumber.trim().toUpperCase(),
-        website: website.trim(),
-        country,
-        bankName: bankName.trim(),
-        accountHolderName: accountHolderName.trim(),
-        accountNumber: accountNumber.trim(),
-        ifscCode: ifscCode.trim().toUpperCase(),
-        document_gst: docs.gst,
-        document_incorporation: docs.incorporation,
-        document_pan: docs.pan,
-        document_registration: docs.registration,
-        cancelledCheque: chequeFile ?? undefined,
-      };
-      const recordId = statusData?.verification_record_id || statusData?.record_id;
-      if (isRejected && recordId) {
-        await verificationApi.resubmit(String(recordId), fields);
-      } else {
-        await verificationApi.submitBusiness(fields);
+      // Step 1: Business Info
+      await verificationApi.saveBusinessInfo({
+        company_name: companyName.trim(),
+        country: country.trim(),
+        gst_number: gstNumber.trim().toUpperCase(),
+        pan_number: panNumber.trim().toUpperCase(),
+        registration_number: registrationNumber.trim() || undefined,
+        website: website.trim() || undefined,
+      });
+
+      // Step 2: Upload every selected business doc + cancelled cheque
+      for (const [docType, file] of Object.entries(docs) as Array<
+        [VerificationUploadDocType, UploadedFileAsset | undefined]
+      >) {
+        if (file) {
+          await verificationApi.uploadDocument(docType, file);
+        }
       }
+      if (chequeFile) {
+        await verificationApi.uploadDocument('cancelled_cheque', chequeFile);
+      }
+
+      // Step 3: Bank Details
+      await verificationApi.saveBankDetails({
+        account_holder_name: accountHolderName.trim(),
+        account_number: accountNumber.trim(),
+        bank_name: bankName.trim(),
+        ifsc_code: ifscCode.trim().toUpperCase(),
+      });
+
+      // Step 4: Submit Verification for Review
+      await verificationApi.submitVerification();
+
       setSubmitted(true);
       dispatch(showSnackbar({ message: 'Business verification submitted!', type: 'success' }));
     } catch (err) {
@@ -203,7 +222,7 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
                 ? 'Your organization is verified on TechGuild.'
                 : 'Your business documents are under review. Typical turnaround is 24–48 hours.'}
             </Text>
-            <PrimaryButton title="Back to Verification Hub" onPress={() => navigation.goBack()} />
+            <PrimaryButton title="Back" onPress={() => navigation.goBack()} />
           </AppCard>
         ) : (
           <>
@@ -222,7 +241,7 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
                   <AppTextInput label="Company Name" value={companyName} onChangeText={setCompanyName} required />
                   <AppTextInput label="GST Number (15 chars)" value={gstNumber} onChangeText={(v) => setGstNumber(v.toUpperCase())} maxLength={15} autoCapitalize="characters" required />
                   <AppTextInput label="PAN Number (10 chars)" value={panNumber} onChangeText={(v) => setPanNumber(v.toUpperCase())} maxLength={10} autoCapitalize="characters" required />
-                  <AppTextInput label="Registration Number" value={registrationNumber} onChangeText={(v) => setRegistrationNumber(v.toUpperCase())} autoCapitalize="characters" required />
+                  <AppTextInput label="Registration Number (Optional)" value={registrationNumber} onChangeText={(v) => setRegistrationNumber(v.toUpperCase())} autoCapitalize="characters" />
                   <AppTextInput label="Website (Optional)" value={website} onChangeText={setWebsite} autoCapitalize="none" />
                   <AppTextInput label="Country" value={country} onChangeText={setCountry} required />
                 </>
@@ -257,7 +276,7 @@ export const BusinessVerificationScreen: React.FC<{ navigation: any }> = ({ navi
                   <SecondaryButton
                     title={chequeFile ? `Cheque: ${chequeFile.name}` : 'Upload Cancelled Cheque *'}
                     icon={<FileUp size={16} color={COLORS.brandBlue} />}
-                    onPress={() => pickDoc('cheque')}
+                    onPress={() => pickDoc('cancelled_cheque')}
                   />
                 </>
               ) : null}

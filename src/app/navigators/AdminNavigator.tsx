@@ -1,11 +1,12 @@
 import React from 'react';
-import { View } from 'react-native';
-import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@react-navigation/drawer';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   BarChart3,
+  Bell,
   Building2,
   Files,
+  HelpCircle,
   IndianRupee,
   LayoutDashboard,
   NotebookText,
@@ -14,8 +15,9 @@ import {
   User,
   Users,
 } from 'lucide-react-native';
-import { BrandLogo } from '../../components';
-import { COLORS, SPACING } from '../../theme';
+import { FigmaDrawerItem, FigmaNavDrawer } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { COLORS } from '../../theme';
 import { AdminDashboardScreen } from '../../flows/admin/AdminDashboardScreen';
 import { AdminEscrowLedgerScreen } from '../../flows/admin/AdminEscrowLedgerScreen';
 import { AdminVerificationQueueScreen } from '../../flows/admin/AdminVerificationQueueScreen';
@@ -79,35 +81,58 @@ const AdminStack: React.FC = () => (
   </Stack.Navigator>
 );
 
+const ADMIN_DRAWER_ITEMS: FigmaDrawerItem[] = [
+  { label: 'Dashboard', icon: LayoutDashboard, target: 'AdminDashboard' },
+  { label: 'Escrow Ledger', icon: IndianRupee, target: 'AdminEscrowLedger' },
+  { label: 'KYC Queue', icon: ShieldCheck, target: 'AdminVerificationQueue' },
+  { label: 'Users', icon: User, target: 'AdminUsers' },
+  { label: 'Agencies', icon: Building2, target: 'AdminAgencies' },
+  { label: 'Clients', icon: Files, target: 'AdminClients' },
+  { label: 'Freelancers', icon: Users, target: 'AdminFreelancers' },
+  { label: 'Projects', icon: Files, target: 'AdminProjects' },
+  { label: 'Reports', icon: BarChart3, target: 'AdminReports' },
+  { label: 'Analytics', icon: BarChart3, target: 'AdminAnalytics' },
+  { label: 'CMS', icon: NotebookText, target: 'AdminCms' },
+  { label: 'Notifications', icon: Bell, target: 'Notifications' },
+  { label: 'Settings', icon: Settings, target: 'SettingsHub' },
+  { label: 'Help & Support', icon: HelpCircle, target: 'HelpSupport' },
+];
+
 const AdminDrawerContent = (props: any) => {
+  const { user } = useAuth();
+  const homeRoute = props.state?.routes?.[0];
+  const nestedState = homeRoute?.state;
+  const activeStackRoute =
+    nestedState && Array.isArray(nestedState.routes)
+      ? nestedState.routes[nestedState.index ?? 0]?.name
+      : 'AdminDashboard';
+
+  const displayName = user?.name || user?.email || 'Admin';
   const go = (screen: string) => {
     props.navigation.closeDrawer();
     props.navigation.navigate('AdminHome', { screen });
   };
+
   return (
-    <DrawerContentScrollView {...props}>
-      <View style={{ padding: SPACING.lg, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft, marginBottom: SPACING.sm }}>
-        <BrandLogo size={26} />
-      </View>
-      <DrawerItem label="Dashboard" icon={({ color }) => <LayoutDashboard size={18} color={color} />} onPress={() => go('AdminDashboard')} />
-      <DrawerItem label="Escrow Ledger" icon={({ color }) => <IndianRupee size={18} color={color} />} onPress={() => go('AdminEscrowLedger')} />
-      <DrawerItem label="KYC Queue" icon={({ color }) => <ShieldCheck size={18} color={color} />} onPress={() => go('AdminVerificationQueue')} />
-      <DrawerItem label="Users" icon={({ color }) => <User size={18} color={color} />} onPress={() => go('AdminUsers')} />
-      <DrawerItem label="Agencies" icon={({ color }) => <Building2 size={18} color={color} />} onPress={() => go('AdminAgencies')} />
-      <DrawerItem label="Clients" icon={({ color }) => <Files size={18} color={color} />} onPress={() => go('AdminClients')} />
-      <DrawerItem label="Freelancers" icon={({ color }) => <Users size={18} color={color} />} onPress={() => go('AdminFreelancers')} />
-      <DrawerItem label="Projects" icon={({ color }) => <Files size={18} color={color} />} onPress={() => go('AdminProjects')} />
-      <DrawerItem label="Reports" icon={({ color }) => <BarChart3 size={18} color={color} />} onPress={() => go('AdminReports')} />
-      <DrawerItem label="Analytics" icon={({ color }) => <BarChart3 size={18} color={color} />} onPress={() => go('AdminAnalytics')} />
-      <DrawerItem label="CMS" icon={({ color }) => <NotebookText size={18} color={color} />} onPress={() => go('AdminCms')} />
-      <DrawerItem label="Settings" icon={({ color }) => <Settings size={18} color={color} />} onPress={() => go('SettingsHub')} />
-    </DrawerContentScrollView>
+    <FigmaNavDrawer
+      items={ADMIN_DRAWER_ITEMS}
+      activeRoute={activeStackRoute || 'AdminDashboard'}
+      userName={displayName}
+      userRole="Administrator"
+      onNavigate={go}
+      onClose={() => props.navigation.closeDrawer()}
+      onPressProfile={() => go('SettingsHub')}
+    />
   );
 };
 
 export const AdminNavigator: React.FC = () => (
   <Drawer.Navigator
-    screenOptions={{ headerShown: false, drawerActiveTintColor: COLORS.brandBlue }}
+    screenOptions={{
+      headerShown: false,
+      drawerActiveTintColor: COLORS.blue,
+      drawerStyle: { width: 320, backgroundColor: COLORS.white },
+    }}
     drawerContent={(props) => <AdminDrawerContent {...props} />}
   >
     <Drawer.Screen name="AdminHome" component={AdminStack} />

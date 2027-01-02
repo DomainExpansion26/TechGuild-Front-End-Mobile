@@ -1,20 +1,33 @@
 import React from 'react';
 import {
   Image,
+  ImageBackground,
   Pressable,
   StyleProp,
   StyleSheet,
   Text,
+  TextInput,
   View,
   ViewStyle,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { Check, MapPin, Shield, ShieldCheck, Sparkles, Star, ChevronRight } from 'lucide-react-native';
+import {
+  Check,
+  CheckCircle2,
+  Lightbulb,
+  MapPin,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  ChevronRight,
+} from 'lucide-react-native';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SHADOWS, SPACING } from '../../theme';
 import { getRankProgress } from '../../constants/ranks';
 import { getInitials } from '../../utils/validators';
 
 const BRAND_MARK = require('../../assets/images/brand-mark.png');
+const DASHBOARD_BG = require('../../assets/images/dashboard-bg.jpg');
 
 export const AppCard: React.FC<{
   children: React.ReactNode;
@@ -324,6 +337,214 @@ export const TipBanner: React.FC<{
         </Pressable>
       ) : null}
     </View>
+  </View>
+);
+
+export interface HeroStepItem {
+  label: string;
+  icon: React.ComponentType<{ size?: number; color?: string }>;
+  done?: boolean;
+  onPress?: () => void;
+}
+
+/**
+ * Welcome Hero Banner matching Figma node `1:2032` (mobile) & `1:5870` / `1:24505` (desktop).
+ */
+export const DashboardHeroCard: React.FC<{
+  title: string;
+  subtitle?: string;
+  description?: string;
+  completedCount: number;
+  totalCount?: number;
+  steps: HeroStepItem[];
+  ctaLabel?: string;
+  onPressCta?: () => void;
+}> = ({
+  title,
+  subtitle = 'Complete your profile to stand out',
+  description = 'Finish these steps to improve your chances of getting hired.',
+  completedCount,
+  totalCount = 4,
+  steps,
+  ctaLabel = 'Complete\nprofile',
+  onPressCta,
+}) => (
+  <ImageBackground
+    source={DASHBOARD_BG}
+    resizeMode="cover"
+    style={styles.heroWrap}
+    imageStyle={styles.heroImg}
+  >
+    <LinearGradient
+      colors={['rgba(10, 20, 50, 0.78)', 'rgba(10, 20, 60, 0.56)']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.heroOverlay}
+    >
+      <View style={styles.heroTopRow}>
+        <View style={styles.heroCopy}>
+          <Text style={styles.heroTitle}>{title}</Text>
+          <Text style={styles.heroSubtitle}>{subtitle}</Text>
+          <Text style={styles.heroDesc}>{description}</Text>
+        </View>
+        {onPressCta ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={ctaLabel.replace(/\n/g, ' ')}
+            onPress={onPressCta}
+            style={({ pressed }) => [styles.heroCtaBtn, pressed && { opacity: 0.9 }]}
+          >
+            <Text style={styles.heroCtaText}>{ctaLabel}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Text style={styles.heroProgressText}>
+        {completedCount} of {totalCount} steps completed
+      </Text>
+
+      <View style={styles.heroProgressTrack}>
+        <View
+          style={[
+            styles.heroProgressFill,
+            { width: `${Math.min(100, Math.round((completedCount / Math.max(1, totalCount)) * 100))}%` },
+          ]}
+        />
+      </View>
+
+      <View style={styles.heroStepsRow}>
+        {steps.map((step) => {
+          const Icon = step.icon;
+          return (
+            <Pressable
+              key={step.label}
+              disabled={!step.onPress}
+              onPress={step.onPress}
+              style={styles.heroStep}
+            >
+              <View style={[styles.heroStepCircle, step.done && styles.heroStepCircleDone]}>
+                {step.done ? (
+                  <Check size={15} color={COLORS.white} strokeWidth={2.8} />
+                ) : (
+                  <Icon size={15} color={COLORS.white} />
+                )}
+              </View>
+              <Text style={styles.heroStepLabel} numberOfLines={2}>
+                {step.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </LinearGradient>
+  </ImageBackground>
+);
+
+/**
+ * White Trust Points Card matching Figma node `1:2032` (`10 TP`, `Rank F`, `Email Verified`).
+ */
+export const TrustPointsCard: React.FC<{
+  points: number;
+  statusLabel?: string;
+  verified?: boolean;
+  description?: string;
+  onPressHistory?: () => void;
+}> = ({
+  points,
+  statusLabel,
+  verified = false,
+  description = 'Trust Points increase as you complete your profile, finish projects, and receive client reviews.',
+  onPressHistory,
+}) => {
+  const { current } = getRankProgress(points);
+  const badgeLabel = statusLabel || (verified ? 'Identity Verified' : 'Email Verified');
+
+  return (
+    <View style={styles.tpCard}>
+      <Text style={styles.tpHeading}>Trust Points</Text>
+      <View style={styles.tpValueRow}>
+        <Text style={styles.tpNumber}>{points}</Text>
+        <Text style={styles.tpUnit}>TP</Text>
+      </View>
+      <Text style={styles.tpRank}>Rank {current.code}</Text>
+      <View style={styles.tpVerifiedRow}>
+        <CheckCircle2 size={17} color={COLORS.figmaSuccess} />
+        <Text style={styles.tpVerifiedText}>{badgeLabel}</Text>
+      </View>
+      <Text style={styles.tpDesc}>{description}</Text>
+      {onPressHistory ? (
+        <Pressable onPress={onPressHistory} hitSlop={8} style={styles.tpLinkBtn}>
+          <Text style={styles.tpLinkText}>View Trust History →</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
+
+/**
+ * White 2x2 KPI Metric Card matching Figma node `1:2032`.
+ */
+export const FigmaMetricCard: React.FC<{
+  label: string;
+  value: string | number;
+  subtitle?: string;
+  icon?: React.ReactNode;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+}> = ({ label, value, subtitle, icon, onPress, style }) => {
+  const inner = (
+    <>
+      <View style={styles.fmHeader}>
+        <Text style={styles.fmLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        {icon ? <View style={styles.fmIconWrap}>{icon}</View> : null}
+      </View>
+      <View style={styles.fmBottom}>
+        <Text style={styles.fmValue} numberOfLines={1}>
+          {value}
+        </Text>
+        {subtitle ? (
+          <Text style={styles.fmSub} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.fmCard, pressed && { backgroundColor: COLORS.slate50 }, style]}
+      >
+        {inner}
+      </Pressable>
+    );
+  }
+  return <View style={[styles.fmCard, style]}>{inner}</View>;
+};
+
+/**
+ * Amber Tip Strip matching Figma node `1:2032` & `1:5870` & `1:24505`.
+ */
+export const FigmaTipBanner: React.FC<{
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}> = ({ message, actionLabel, onAction }) => (
+  <View style={styles.ftipWrap}>
+    <Lightbulb size={18} color={COLORS.warningStrong} style={{ marginTop: 1 }} />
+    <Text style={styles.ftipText}>
+      <Text style={styles.ftipBold}>Tip: </Text>
+      {message}
+    </Text>
+    {actionLabel && onAction ? (
+      <Pressable onPress={onAction} hitSlop={8}>
+        <Text style={styles.ftipAction}>{actionLabel} →</Text>
+      </Pressable>
+    ) : null}
   </View>
 );
 
@@ -678,5 +899,240 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.xs,
     fontWeight: FONT_WEIGHT.semibold,
     color: COLORS.brandBlue,
+  },
+  heroWrap: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    ...SHADOWS.sm,
+  },
+  heroImg: {
+    borderRadius: 18,
+  },
+  heroOverlay: {
+    padding: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  heroCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  heroTitle: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.white,
+    letterSpacing: -0.4,
+  },
+  heroSubtitle: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.white,
+    marginTop: 2,
+  },
+  heroDesc: {
+    fontSize: FONT_SIZE.xs,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.78)',
+  },
+  heroCtaBtn: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xlMd,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 82,
+  },
+  heroCtaText: {
+    fontSize: FONT_SIZE.xs,
+    lineHeight: 15,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.blue,
+    textAlign: 'center',
+  },
+  heroProgressText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.white,
+    marginTop: 2,
+  },
+  heroProgressTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    overflow: 'hidden',
+  },
+  heroProgressFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: COLORS.white,
+  },
+  heroStepsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: SPACING.xs,
+    marginTop: 4,
+  },
+  heroStep: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+  },
+  heroStepCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroStepCircleDone: {
+    backgroundColor: COLORS.figmaSuccess,
+    borderColor: COLORS.figmaSuccess,
+  },
+  heroStepLabel: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: FONT_WEIGHT.medium,
+    color: 'rgba(255,255,255,0.9)',
+    textAlign: 'center',
+  },
+  tpCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.figmaBorderSubtle,
+    ...SHADOWS.sm,
+  },
+  tpHeading: {
+    fontSize: FONT_SIZE.base,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.textPrimary,
+  },
+  tpValueRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 6,
+    marginTop: 4,
+  },
+  tpNumber: {
+    fontSize: 38,
+    lineHeight: 42,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.textPrimary,
+    includeFontPadding: false,
+  },
+  tpUnit: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.textGrayMuted,
+    marginBottom: 6,
+  },
+  tpRank: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textGrayMuted,
+    marginTop: 2,
+  },
+  tpVerifiedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+  },
+  tpVerifiedText: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.medium,
+    color: COLORS.textPrimary,
+  },
+  tpDesc: {
+    fontSize: FONT_SIZE.sm,
+    lineHeight: 19,
+    color: COLORS.textGrayMuted,
+    marginTop: 8,
+  },
+  tpLinkBtn: {
+    marginTop: SPACING.md,
+    alignSelf: 'flex-start',
+  },
+  tpLinkText: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.blue,
+  },
+  fmCard: {
+    flex: 1,
+    minHeight: 118,
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    padding: SPACING.mdLg,
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: COLORS.figmaBorderSubtle,
+    ...SHADOWS.sm,
+  },
+  fmHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: SPACING.xs,
+  },
+  fmLabel: {
+    flex: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.textPrimary,
+  },
+  fmIconWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fmBottom: {
+    marginTop: SPACING.md,
+  },
+  fmValue: {
+    fontSize: 26,
+    lineHeight: 30,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.textPrimary,
+  },
+  fmSub: {
+    fontSize: 11,
+    lineHeight: 15,
+    color: COLORS.textGrayMuted,
+    marginTop: 4,
+  },
+  ftipWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.smMd,
+    backgroundColor: COLORS.figmaTipBg,
+    borderWidth: 1,
+    borderColor: COLORS.figmaTipBorder,
+    borderRadius: RADIUS.xlMd,
+    paddingHorizontal: SPACING.mdLg,
+    paddingVertical: SPACING.md,
+  },
+  ftipText: {
+    flex: 1,
+    fontSize: FONT_SIZE.xs,
+    lineHeight: 17,
+    color: COLORS.figmaTipText,
+  },
+  ftipBold: {
+    fontWeight: FONT_WEIGHT.semibold,
+  },
+  ftipAction: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.blue,
   },
 });

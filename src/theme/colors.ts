@@ -78,6 +78,18 @@ export const COLOR_PALETTE = {
   violet: '#7C3AED',
   purple: '#9333EA',
 
+  // Figma Design System (1:40395) & Mobile Dashboard Tokens
+  figmaAccent: '#E2EBFF',
+  figmaText: '#132533',
+  figmaError: '#F04438',
+  figmaWarning: '#F79009',
+  figmaSuccess: '#12B76A',
+  figmaBg: '#F6F8FC',
+  figmaTipBg: '#FFFBEB',
+  figmaTipBorder: '#FDE68A',
+  figmaTipText: '#92400E',
+  figmaBorderSubtle: '#E7EBF3',
+
   // Overlays
   blackOverlay: 'rgba(0, 0, 0, 0.45)',
   blackOverlayDark: 'rgba(0, 0, 0, 0.6)',

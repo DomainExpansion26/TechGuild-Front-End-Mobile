@@ -23,6 +23,15 @@ export const settingsApi = {
   deleteAccount: (payload: { password: string }) =>
     apiClient.delete(ENDPOINTS.SETTINGS.ACCOUNT, { body: { password: payload.password } }),
 
+  requestEmailChange: (payload: { old_email: string; new_email: string }) =>
+    apiClient.post(ENDPOINTS.SETTINGS.EMAIL_CHANGE, {
+      old_email: payload.old_email.trim().toLowerCase(),
+      new_email: payload.new_email.trim().toLowerCase(),
+    }),
+
+  verifyEmailChange: (token: string) =>
+    apiClient.get(ENDPOINTS.SETTINGS.EMAIL_CHANGE_VERIFY, { params: { token } }),
+
   getBillingSettings: () => apiClient.get(ENDPOINTS.BILLING.SETTINGS),
 
   getPrivacySettings: () =>

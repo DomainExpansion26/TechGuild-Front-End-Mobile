@@ -10,11 +10,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Edit3, Paperclip, Pin, Send, Trash2, Users, Volume2, VolumeX } from 'lucide-react-native';
+import { CheckCheck, Edit3, Paperclip, Pin, Send, Trash2, Users, Volume2, VolumeX } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppModal,
   AppTextInput,
+  Avatar,
+  ConfirmModal,
   IconButton,
   LoadingView,
   PrimaryButton,
@@ -58,6 +60,8 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
   const [selectedMsg, setSelectedMsg] = useState<ChatMessage | null>(null);
   const [editTarget, setEditTarget] = useState<ChatMessage | null>(null);
   const [editText, setEditText] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const upsertMessage = useCallback((incoming: ChatMessage) => {
     setMessages((prev) => {
@@ -280,6 +284,7 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
   };
 
   const handleDelete = async (msg: ChatMessage) => {
+    setDeleting(true);
     try {
       await communicationApi.deleteChannelMessage(channel.id, msg.id);
       setMessages((prev) =>
@@ -287,9 +292,13 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
           m.id === msg.id ? { ...m, tombstone: true, content_text: 'Message deleted' } : m,
         ),
       );
+      setDeleteTarget(null);
       setSelectedMsg(null);
+      dispatch(showSnackbar({ message: 'Message deleted.', type: 'success' }));
     } catch (err) {
       dispatch(showSnackbar({ message: getErrorMessage(err, 'Delete failed.'), type: 'error' }));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -327,11 +336,19 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
       <ScreenHeader
         title={channel.name || channel.title || channel.id}
         subtitle={
-          realtimeStatus === 'connected'
-            ? 'Live'
-            : realtimeStatus === 'connecting'
-            ? 'Connecting...'
-            : 'Offline fallback'
+          `${
+            channel.type === 'quest'
+              ? 'Quest Channel'
+              : channel.type === 'party'
+              ? 'Party Channel'
+              : 'Direct Message'
+          } · ${
+            realtimeStatus === 'connected'
+              ? 'Live'
+              : realtimeStatus === 'connecting'
+              ? 'Connecting...'
+              : 'Offline fallback'
+          }`
         }
         onBack={() => navigation.goBack()}
         right={
@@ -354,6 +371,19 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
           </>
         }
       />
+
+      {/* Inline Pinned Banner matching Figma 245:12581 */}
+      {messages.some((m) => m.pinned && !m.tombstone) ? (
+        <Pressable onPress={openPinned} style={styles.pinnedBanner}>
+          <Pin size={14} color={COLORS.brandBlue} />
+          <Text style={styles.pinnedBannerText} numberOfLines={1}>
+            {messages.find((m) => m.pinned && !m.tombstone)?.content_text ||
+              messages.find((m) => m.pinned && !m.tombstone)?.content ||
+              'Pinned message'}
+          </Text>
+          <Text style={styles.pinnedBannerMeta}>Pinned →</Text>
+        </Pressable>
+      ) : null}
 
       {loading ? (
         <LoadingView text="Loading messages..." fullScreen />
@@ -383,17 +413,24 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
                 onLongPress={() => !item.tombstone && setSelectedMsg(item)}
                 style={[styles.bubbleWrap, mine ? styles.bubbleRight : styles.bubbleLeft]}
               >
+                {!mine ? (
+                  <Avatar name={item.sender_name || 'M'} size={28} />
+                ) : null}
                 <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
                   {!mine && item.sender_name ? (
                     <Text style={styles.sender}>{item.sender_name}</Text>
                   ) : null}
-                  <Text style={[styles.msgText, mine && { color: COLORS.white }, item.tombstone && styles.tombstone]}>
+                  <Text style={[styles.msgText, mine && styles.msgTextMine, item.tombstone && styles.tombstone]}>
                     {text}
                   </Text>
                   {item.attachment_url && !item.tombstone ? (
-                    <Pressable onPress={() => Linking.openURL(String(item.attachment_url)).catch(() => undefined)}>
-                      <Text style={[styles.attachLink, mine && { color: COLORS.lightBlue }]}>
-                        📎 {item.file_name || 'View Attachment'}
+                    <Pressable
+                      onPress={() => Linking.openURL(String(item.attachment_url)).catch(() => undefined)}
+                      style={styles.attachCard}
+                    >
+                      <Paperclip size={13} color={COLORS.brandBlue} />
+                      <Text style={styles.attachLink} numberOfLines={1}>
+                        {item.file_name || 'View Attachment'}
                       </Text>
                     </Pressable>
                   ) : null}
@@ -414,10 +451,11 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
                     </View>
                   ) : null}
                   <View style={styles.metaRow}>
-                    {item.pinned ? <Pin size={10} color={mine ? COLORS.lightBlue : COLORS.brandBlue} /> : null}
-                    <Text style={[styles.time, mine && { color: COLORS.lightBlue }]}>
-                      {formatTimeShort(item.created_at)}
-                    </Text>
+                    {item.pinned ? <Pin size={10} color={COLORS.brandBlue} /> : null}
+                    <Text style={styles.time}>{formatTimeShort(item.created_at)}</Text>
+                    {mine && !item.tombstone ? (
+                      <CheckCheck size={12} color={COLORS.blue} />
+                    ) : null}
                   </View>
                 </View>
               </Pressable>
@@ -428,14 +466,14 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
 
       <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         <IconButton
-          icon={<Paperclip size={20} color={COLORS.brandBlue} />}
+          icon={<Paperclip size={20} color={COLORS.slate600} />}
           onPress={handleUpload}
           accessibilityLabel="Attach file"
         />
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder="Type a message..."
+          placeholder={`Message ${channel.name || 'channel'}...`}
           placeholderTextColor={COLORS.textPlaceholder}
           style={styles.input}
           multiline
@@ -447,7 +485,7 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
           accessibilityLabel="Send message"
           style={[styles.sendBtn, (!draft.trim() || sending) && { opacity: 0.5 }]}
         >
-          <Send size={18} color={COLORS.white} />
+          <Send size={17} color={COLORS.white} />
         </Pressable>
       </View>
 
@@ -488,7 +526,13 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
                   <Edit3 size={18} color={COLORS.brandBlue} />
                   <Text style={styles.actionText}>Edit Message</Text>
                 </Pressable>
-                <Pressable style={styles.actionItem} onPress={() => handleDelete(selectedMsg)}>
+                <Pressable
+                  style={styles.actionItem}
+                  onPress={() => {
+                    setDeleteTarget(selectedMsg);
+                    setSelectedMsg(null);
+                  }}
+                >
                   <Trash2 size={18} color={COLORS.error} />
                   <Text style={[styles.actionText, { color: COLORS.error }]}>Delete Message</Text>
                 </Pressable>
@@ -502,6 +546,23 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
         <AppTextInput value={editText} onChangeText={setEditText} multiline />
         <PrimaryButton title="Save Message" onPress={handleSaveEdit} />
       </AppModal>
+
+      {/* Dedicated Delete Confirmation Popup matching Figma 245:15512 */}
+      <ConfirmModal
+        visible={Boolean(deleteTarget)}
+        title="Delete Message?"
+        message="This will remove the message for everyone in this channel. This action cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        loading={deleting}
+        onConfirm={() => {
+          if (deleteTarget) {
+            handleDelete(deleteTarget);
+          }
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
 
       <AppModal visible={pinnedOpen} title="Pinned Messages" onClose={() => setPinnedOpen(false)}>
         {pinnedMessages.length === 0 ? (
@@ -532,23 +593,74 @@ export const ChatRoomScreen: React.FC<{ navigation: any; route: any }> = ({
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
-  list: { padding: SPACING.md, gap: SPACING.sm },
-  bubbleWrap: { flexDirection: 'row' },
+  root: { flex: 1, backgroundColor: COLORS.figmaBg },
+  pinnedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.white,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.smMd,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.figmaBorderSubtle,
+  },
+  pinnedBannerText: {
+    flex: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.textHeading,
+  },
+  pinnedBannerMeta: {
+    fontSize: FONT_SIZE.caption,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.brandBlue,
+  },
+  list: { padding: SPACING.md, gap: SPACING.smMd },
+  bubbleWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING.xsMd },
   bubbleRight: { justifyContent: 'flex-end' },
   bubbleLeft: { justifyContent: 'flex-start' },
-  bubble: { maxWidth: '80%', borderRadius: RADIUS.xxl, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
-  mine: { backgroundColor: COLORS.brandBlue, borderBottomRightRadius: 4 },
-  theirs: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.borderSoft, borderBottomLeftRadius: 4 },
-  sender: { fontSize: FONT_SIZE.micro, fontWeight: FONT_WEIGHT.bold, color: COLORS.brandBlue, marginBottom: 2 },
+  bubble: { maxWidth: '78%', borderRadius: RADIUS.xxl, paddingHorizontal: SPACING.md, paddingVertical: SPACING.smMd },
+  mine: {
+    backgroundColor: COLORS.paleBlue,
+    borderWidth: 1,
+    borderColor: COLORS.borderBlue,
+    borderBottomRightRadius: 4,
+  },
+  theirs: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.figmaBorderSubtle,
+    borderBottomLeftRadius: 4,
+  },
+  sender: { fontSize: FONT_SIZE.caption, fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading, marginBottom: 2 },
   msgText: { fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, lineHeight: 19 },
+  msgTextMine: { color: COLORS.textPrimary },
   tombstone: { fontStyle: 'italic', opacity: 0.7 },
-  attachLink: { fontSize: FONT_SIZE.xs, color: COLORS.brandBlue, textDecorationLine: 'underline', marginTop: 4 },
+  attachCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  attachLink: { fontSize: FONT_SIZE.xs, color: COLORS.brandBlue, fontWeight: FONT_WEIGHT.medium, flex: 1 },
   reactionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
-  reactionPill: { backgroundColor: COLORS.slate100, borderRadius: RADIUS.pill, paddingHorizontal: 6, paddingVertical: 2 },
+  reactionPill: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
   reactionText: { fontSize: 11, color: COLORS.textHeading },
-  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 3 },
-  time: { fontSize: 9, color: COLORS.textMuted },
+  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 4 },
+  time: { fontSize: 10, color: COLORS.textMuted },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -556,7 +668,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.sm,
     paddingTop: SPACING.sm,
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderSoft,
+    borderTopColor: COLORS.figmaBorderSubtle,
     gap: SPACING.xs,
   },
   input: {
@@ -564,7 +676,9 @@ const styles = StyleSheet.create({
     minHeight: 40,
     maxHeight: 100,
     backgroundColor: COLORS.slate50,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     fontSize: FONT_SIZE.md,
@@ -573,7 +687,7 @@ const styles = StyleSheet.create({
   sendBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: RADIUS.lg,
     backgroundColor: COLORS.brandBlue,
     alignItems: 'center',
     justifyContent: 'center',

@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, FileUp, ShieldCheck, CheckCircle2 } from 'lucide-react-native';
 import {
   AppCard,
+  AppTextInput,
+  Chip,
   LoadingView,
   NoticeBanner,
   PrimaryButton,
@@ -13,8 +15,12 @@ import {
   Stepper,
   toneForStatus,
 } from '../../components';
-import { APP_CONFIG } from '../../constants/strings';
-import { verificationApi, VerificationStatusResponse } from '../../services/api/modules/verificationApi';
+import { APP_CONFIG, INDIAN_BANKS } from '../../constants/strings';
+import {
+  IndividualDocType,
+  verificationApi,
+  VerificationStatusResponse,
+} from '../../services/api/modules/verificationApi';
 import {
   captureSelfieWithCamera,
   pickDocumentFile,
@@ -23,26 +29,42 @@ import {
 import { showSnackbar, useAppDispatch } from '../../store';
 import { UploadedFileAsset } from '../../types/models';
 import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACING } from '../../theme';
-import { getErrorMessage } from '../../utils';
+import { getErrorMessage, isValidAccountNumber, isValidIfsc } from '../../utils';
 
-const DOC_TYPES = [
-  { id: 'aadhaar', label: 'Aadhaar Card' },
-  { id: 'pan', label: 'PAN Card' },
-  { id: 'passport', label: 'Passport' },
-  { id: 'driving_license', label: 'Driving License' },
-] as const;
+const DOC_TYPES: Array<{ id: IndividualDocType; label: string; uploadKey: 'aadhaar' | 'govt_id' }> = [
+  { id: 'AADHAAR', label: 'Aadhaar Card', uploadKey: 'aadhaar' },
+  { id: 'PAN', label: 'PAN Card', uploadKey: 'govt_id' },
+  { id: 'PASSPORT', label: 'Passport', uploadKey: 'govt_id' },
+  { id: 'DRIVING_LICENSE', label: 'Driving License', uploadKey: 'govt_id' },
+];
 
-const STEPS = ['Document', 'Upload', 'Selfie', 'Review'];
+const STEPS = ['ID Info', 'Documents', 'Bank Details', 'Review'];
 
+/**
+ * 4-step Individual KYC flow wired to live OpenAPI 3.1.0 endpoints:
+ * 1. PUT /v1/verification/individual/info
+ * 2. POST /v1/verification/upload (document_type + file)
+ * 3. PUT /v1/verification/bank-details
+ * 4. POST /v1/verification/submit
+ */
 export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const dispatch = useAppDispatch();
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [statusData, setStatusData] = useState<VerificationStatusResponse | null>(null);
   const [step, setStep] = useState(0);
-  const [docType, setDocType] = useState<string>('aadhaar');
+
+  // Step 1
+  const [docType, setDocType] = useState<IndividualDocType>('AADHAAR');
+  const [idNumber, setIdNumber] = useState('');
+  // Step 2
   const [frontFile, setFrontFile] = useState<UploadedFileAsset | null>(null);
-  const [backFile, setBackFile] = useState<UploadedFileAsset | null>(null);
   const [selfieFile, setSelfieFile] = useState<UploadedFileAsset | null>(null);
+  // Step 3
+  const [bankName, setBankName] = useState<string>(INDIAN_BANKS[0]);
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,12 +89,10 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
   const isPending = currentStatus === 'pending' || currentStatus === 'under_review';
   const isRejected = currentStatus === 'rejected';
 
-  const pickSide = async (side: 'front' | 'back') => {
+  const pickDoc = async () => {
     try {
       const file = await pickDocumentFile({ allowImages: true });
-      if (!file) {
-        return;
-      }
+      if (!file) return;
       const err = validatePickedFile(file, {
         maxBytes: APP_CONFIG.FILE_LIMITS.KYC_ID_MAX_BYTES,
       });
@@ -81,11 +101,7 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
         return;
       }
       setError(null);
-      if (side === 'front') {
-        setFrontFile(file);
-      } else {
-        setBackFile(file);
-      }
+      setFrontFile(file);
     } catch (e) {
       setError(getErrorMessage(e, 'Could not pick document.'));
     }
@@ -94,9 +110,7 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
   const handleCaptureSelfie = async () => {
     try {
       const file = await captureSelfieWithCamera();
-      if (!file) {
-        return;
-      }
+      if (!file) return;
       setError(null);
       setSelfieFile(file);
     } catch (e) {
@@ -104,28 +118,66 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
     }
   };
 
+  const handleContinue = () => {
+    setError(null);
+    if (step === 0) {
+      if (idNumber.trim().length < 5) {
+        setError('Please enter your valid ID document number.');
+        return;
+      }
+    } else if (step === 1) {
+      if (!frontFile) {
+        setError('Please upload your ID document.');
+        return;
+      }
+      if (!selfieFile) {
+        setError('Please capture a live selfie.');
+        return;
+      }
+    } else if (step === 2) {
+      if (!accountHolderName.trim()) {
+        setError('Account holder name is required.');
+        return;
+      }
+      if (!isValidAccountNumber(accountNumber)) {
+        setError('Account number must be 9–18 digits.');
+        return;
+      }
+      if (!isValidIfsc(ifscCode)) {
+        setError('Enter a valid 11-character IFSC code.');
+        return;
+      }
+    }
+    setStep((s) => Math.min(3, s + 1));
+  };
+
   const handleSubmit = async () => {
     if (!frontFile || !selfieFile) {
-      setError('Front document and selfie are required.');
+      setError('ID document and selfie are required.');
       return;
     }
     setError(null);
     setSubmitting(true);
     try {
-      const payload: Record<string, string | UploadedFileAsset | undefined> = {
-        document_type: docType,
-        document_front: frontFile,
-        document_back: backFile ?? undefined,
-        selfie: selfieFile,
-      };
-      if (isRejected && (statusData?.verification_record_id || statusData?.record_id)) {
-        await verificationApi.resubmit(
-          String(statusData.verification_record_id || statusData.record_id),
-          payload,
-        );
-      } else {
-        await verificationApi.submitIdentity(payload);
-      }
+      const docMeta = DOC_TYPES.find((d) => d.id === docType) || DOC_TYPES[0];
+      // Step 1: Individual Info
+      await verificationApi.saveIndividualInfo({
+        doc_type: docType,
+        id_number: idNumber.trim().toUpperCase(),
+      });
+      // Step 2: Upload KYC Document + Selfie
+      await verificationApi.uploadDocument(docMeta.uploadKey, frontFile);
+      await verificationApi.uploadDocument('selfie', selfieFile);
+      // Step 3: Bank Details
+      await verificationApi.saveBankDetails({
+        account_holder_name: accountHolderName.trim(),
+        account_number: accountNumber.trim(),
+        bank_name: bankName.trim(),
+        ifsc_code: ifscCode.trim().toUpperCase(),
+      });
+      // Step 4: Submit Verification for Review
+      await verificationApi.submitVerification();
+
       dispatch(showSnackbar({ message: 'Verification submitted for review!', type: 'success' }));
       await loadStatus();
     } catch (err) {
@@ -142,7 +194,7 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
         <LoadingView text="Checking verification status..." />
       ) : (
         <View style={styles.body}>
-          {(isVerified || isPending) ? (
+          {isVerified || isPending ? (
             <AppCard style={styles.statusCard}>
               <ShieldCheck
                 size={44}
@@ -176,7 +228,7 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
               <AppCard>
                 {step === 0 ? (
                   <View style={styles.stack}>
-                    <Text style={styles.heading}>Select ID Document</Text>
+                    <Text style={styles.heading}>Select ID Document & Number</Text>
                     {DOC_TYPES.map((d) => {
                       const active = docType === d.id;
                       return (
@@ -190,33 +242,59 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
                         </Pressable>
                       );
                     })}
+                    <AppTextInput
+                      label={`${DOC_TYPES.find((d) => d.id === docType)?.label} Number`}
+                      placeholder="Enter ID number"
+                      value={idNumber}
+                      onChangeText={(v) => setIdNumber(v.toUpperCase())}
+                      autoCapitalize="characters"
+                      required
+                    />
                   </View>
                 ) : null}
 
                 {step === 1 ? (
                   <View style={styles.stack}>
-                    <Text style={styles.heading}>Upload Document (PNG, JPG, PDF ≤ 10 MB)</Text>
+                    <Text style={styles.heading}>Upload Document & Selfie (≤ 10 MB)</Text>
                     <SecondaryButton
-                      title={frontFile ? `Front: ${frontFile.name}` : 'Upload Front Side *'}
+                      title={frontFile ? `Document: ${frontFile.name}` : 'Upload ID Document *'}
                       icon={<FileUp size={18} color={COLORS.brandBlue} />}
-                      onPress={() => pickSide('front')}
+                      onPress={pickDoc}
                     />
-                    <SecondaryButton
-                      title={backFile ? `Back: ${backFile.name}` : 'Upload Back Side (Optional)'}
-                      icon={<FileUp size={18} color={COLORS.brandBlue} />}
-                      onPress={() => pickSide('back')}
+                    <Text style={styles.hint}>Take a clear, well-lit front-facing photo matching your ID.</Text>
+                    <PrimaryButton
+                      title={selfieFile ? `Selfie: ${selfieFile.name}` : 'Open Camera & Take Selfie *'}
+                      icon={<Camera size={18} color={COLORS.white} />}
+                      onPress={handleCaptureSelfie}
                     />
                   </View>
                 ) : null}
 
                 {step === 2 ? (
                   <View style={styles.stack}>
-                    <Text style={styles.heading}>Live Selfie Verification</Text>
-                    <Text style={styles.hint}>Take a clear, well-lit front-facing photo matching your ID.</Text>
-                    <PrimaryButton
-                      title={selfieFile ? `Captured: ${selfieFile.name}` : 'Open Camera & Take Selfie'}
-                      icon={<Camera size={18} color={COLORS.white} />}
-                      onPress={handleCaptureSelfie}
+                    <Text style={styles.heading}>Bank Account Details</Text>
+                    <View style={styles.chipWrap}>
+                      {INDIAN_BANKS.map((b) => (
+                        <Chip key={b} label={b} selected={bankName === b} onPress={() => setBankName(b)} />
+                      ))}
+                    </View>
+                    <AppTextInput label="Bank Name" value={bankName} onChangeText={setBankName} required />
+                    <AppTextInput label="Account Holder Name" value={accountHolderName} onChangeText={setAccountHolderName} required />
+                    <AppTextInput
+                      label="Account Number (9–18 digits)"
+                      value={accountNumber}
+                      onChangeText={(v) => setAccountNumber(v.replace(/\D/g, ''))}
+                      keyboardType="number-pad"
+                      maxLength={18}
+                      required
+                    />
+                    <AppTextInput
+                      label="IFSC Code (11 chars)"
+                      value={ifscCode}
+                      onChangeText={(v) => setIfscCode(v.toUpperCase())}
+                      maxLength={11}
+                      autoCapitalize="characters"
+                      required
                     />
                   </View>
                 ) : null}
@@ -224,10 +302,12 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
                 {step === 3 ? (
                   <View style={styles.stack}>
                     <Text style={styles.heading}>Review Submission</Text>
-                    <Text style={styles.meta}>Document Type: {docType.toUpperCase()}</Text>
-                    <Text style={styles.meta}>Front File: {frontFile?.name || 'Missing'}</Text>
-                    <Text style={styles.meta}>Back File: {backFile?.name || 'Not provided'}</Text>
+                    <Text style={styles.meta}>Document Type: {docType}</Text>
+                    <Text style={styles.meta}>ID Number: {idNumber}</Text>
+                    <Text style={styles.meta}>Document File: {frontFile?.name || 'Missing'}</Text>
                     <Text style={styles.meta}>Selfie: {selfieFile?.name || 'Missing'}</Text>
+                    <Text style={styles.meta}>Bank: {bankName} ({ifscCode})</Text>
+                    <Text style={styles.meta}>Account Holder: {accountHolderName}</Text>
                   </View>
                 ) : null}
               </AppCard>
@@ -244,18 +324,7 @@ export const IndividualVerificationScreen: React.FC<{ navigation: any }> = ({ na
                 {step < 3 ? (
                   <PrimaryButton
                     title="Continue"
-                    onPress={() => {
-                      if (step === 1 && !frontFile) {
-                        setError('Please upload the front side of your document.');
-                        return;
-                      }
-                      if (step === 2 && !selfieFile) {
-                        setError('Please capture a selfie to continue.');
-                        return;
-                      }
-                      setError(null);
-                      setStep(step + 1);
-                    }}
+                    onPress={handleContinue}
                     fullWidth={false}
                     style={{ flex: 1 }}
                   />
@@ -296,6 +365,7 @@ const styles = StyleSheet.create({
   },
   docCardActive: { borderColor: COLORS.brandBlue, backgroundColor: COLORS.iceBlue },
   docLabel: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, color: COLORS.textHeading },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xsMd },
   meta: { fontSize: FONT_SIZE.sm, color: COLORS.textBody },
   navRow: { flexDirection: 'row', gap: SPACING.md },
 });

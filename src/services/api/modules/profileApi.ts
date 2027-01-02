@@ -184,6 +184,20 @@ export const profileApi = {
 
   deleteAvatar: () => apiClient.delete(ENDPOINTS.PROFILE.AVATAR),
 
+  uploadCover: (file: UploadedFileAsset) => {
+    const formData = new FormData();
+    appendAsset(formData, 'cover', file);
+    return apiClient.upload<{ message?: string; cover_url?: string }>(
+      ENDPOINTS.PROFILE.COVER,
+      formData,
+    );
+  },
+
+  deleteCover: () => apiClient.delete(ENDPOINTS.PROFILE.COVER),
+
+  updateSlug: (slug: string) =>
+    apiClient.patch(ENDPOINTS.PROFILE.SLUG, { slug: slug.trim() }),
+
   uploadLogo: (file: UploadedFileAsset) => {
     const formData = new FormData();
     appendAsset(formData, 'logo', file);

@@ -25,6 +25,14 @@ export const communicationApi = {
       recipient_id: recipientId,
     }),
 
+  startTemporaryChat: (applicationId: string) =>
+    apiClient.post<CommunicationChannel>(ENDPOINTS.COMMUNICATION.TEMPORARY_CHATS, {
+      application_id: applicationId,
+    }),
+
+  endTemporaryChat: (channelId: string) =>
+    apiClient.post(ENDPOINTS.COMMUNICATION.CHANNEL_END(channelId)),
+
   getChannelDetails: (channelId: string) =>
     apiClient.get<CommunicationChannel>(ENDPOINTS.COMMUNICATION.CHANNEL(channelId)),
 

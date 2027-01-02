@@ -60,7 +60,10 @@ const HOW_IT_WORKS = [
   { icon: Trophy, title: 'Deliver & Grow', desc: 'Complete milestones, earn escrow payouts, and gain TP.' },
 ];
 
-export const IndividualQuestBoardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+export const IndividualQuestBoardScreen: React.FC<{ navigation: any; route?: any }> = ({
+  navigation,
+  route,
+}) => {
   const dispatch = useAppDispatch();
   const [boardTab, setBoardTab] = useState<'overview' | 'explore' | 'saved'>('explore');
 
@@ -70,7 +73,14 @@ export const IndividualQuestBoardScreen: React.FC<{ navigation: any }> = ({ navi
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(route?.params?.initialQuery || '');
+
+  useEffect(() => {
+    if (typeof route?.params?.initialQuery === 'string') {
+      setSearch(route.params.initialQuery);
+      setBoardTab('explore');
+    }
+  }, [route?.params?.initialQuery]);
   const [sort, setSort] = useState('newest');
   const [questType, setQuestType] = useState<string | undefined>();
   const [timelineBucket, setTimelineBucket] = useState<string | undefined>();

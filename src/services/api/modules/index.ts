@@ -17,3 +17,4 @@ export { communicationApi } from './communicationApi';
 export { partyApi } from './partyApi';
 export { teamsApi } from './teamsApi';
 export { guildHallApi } from './guildHallApi';
+export { helpApi } from './helpApi';

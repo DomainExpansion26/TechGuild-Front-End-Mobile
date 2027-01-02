@@ -1,13 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
-import { CheckCheck, Settings, Trash2 } from 'lucide-react-native';
+import {
+  Bell,
+  Briefcase,
+  Building2,
+  CheckCheck,
+  CheckSquare,
+  Headphones,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+  Square,
+  Star,
+  Trash2,
+  Users,
+  Wallet,
+} from 'lucide-react-native';
 import {
   AppCard,
-  Chip,
   EmptyState,
-  IconButton,
   LoadingView,
-  MetricCard,
   NoticeBanner,
   ScreenContainer,
   ScreenHeader,
@@ -18,7 +30,7 @@ import { notificationsApi } from '../../../services/api/modules/notificationsApi
 import { useAppDispatch, useAppSelector } from '../../../store';
 import { setNotifications, setNotificationItems } from '../../../store/slices/notificationsSlice';
 import { NotificationItem } from '../../../types/models';
-import { COLORS, FONT_SIZE, FONT_WEIGHT, SPACING } from '../../../theme';
+import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SHADOWS, SPACING } from '../../../theme';
 import { resolveNotificationUserType } from '../../../utils';
 
 const TABS = [
@@ -41,20 +53,28 @@ const ROLE_CATEGORIES: Record<string, string[]> = {
   admin: ['all', 'verification', 'finance', 'quest', 'messages', 'support'],
 };
 
+const CATEGORY_META: Record<
+  string,
+  { label: string; bg: string; fg: string; icon: React.ComponentType<{ size?: number; color?: string }> }
+> = {
+  all: { label: 'All Notifications', bg: COLORS.paleBlue, fg: COLORS.blue, icon: Bell },
+  quest: { label: 'Quest Board', bg: COLORS.softBlue, fg: COLORS.brandBlue, icon: Briefcase },
+  task: { label: 'Task Management', bg: COLORS.amberPale, fg: COLORS.warningStrong, icon: CheckSquare },
+  messages: { label: 'Messages', bg: COLORS.iceBlue, fg: COLORS.blue, icon: MessageSquare },
+  party: { label: 'Party Formation', bg: COLORS.purplePale, fg: COLORS.violet, icon: Users },
+  finance: { label: 'Finance', bg: COLORS.greenPale, fg: COLORS.successDark, icon: Wallet },
+  verification: { label: 'Verification', bg: COLORS.greenLight, fg: COLORS.greenDark, icon: ShieldCheck },
+  rank: { label: 'Rank Progression', bg: COLORS.amberLight, fg: COLORS.orangeBrown, icon: Star },
+  guild: { label: 'Guild Hall', bg: COLORS.purplePale, fg: COLORS.violet, icon: Building2 },
+  support: { label: 'Help & Support', bg: COLORS.slate100, fg: COLORS.slate700, icon: Headphones },
+};
+
 function mapActionUrlToScreen(url: string, userType: string): string | null {
   const path = url.toLowerCase();
-  if (path.includes('messages') || path.includes('communication')) {
-    return 'Messages';
-  }
-  if (path.includes('notification')) {
-    return 'Notifications';
-  }
-  if (path.includes('settings')) {
-    return 'SettingsHub';
-  }
-  if (path.includes('help') || path.includes('support')) {
-    return 'HelpSupport';
-  }
+  if (path.includes('messages') || path.includes('communication')) return 'Messages';
+  if (path.includes('notification')) return 'Notifications';
+  if (path.includes('settings')) return 'SettingsHub';
+  if (path.includes('help') || path.includes('support')) return 'HelpSupport';
   if (userType === 'client') {
     if (path.includes('application')) return 'ClientApplications';
     if (path.includes('finance') || path.includes('payment')) return 'ClientFinance';
@@ -84,6 +104,9 @@ function mapActionUrlToScreen(url: string, userType: string): string | null {
   return null;
 }
 
+/**
+ * Notifications screen aligned to Figma node `139:4693` ("Notifications").
+ */
 export const NotificationsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const dispatch = useAppDispatch();
   const { role, user } = useAuth();
@@ -150,7 +173,10 @@ export const NotificationsScreen: React.FC<{ navigation: any }> = ({ navigation 
     () => ({
       total: items.length,
       unread: items.filter((n) => !n.read).length,
+      messages: items.filter((n) => n.type === 'messages').length,
+      support: items.filter((n) => n.type === 'support').length,
       thisWeek: items.filter((n) => n.group !== 'today').length,
+      thisMonth: items.length,
     }),
     [items],
   );
@@ -171,49 +197,105 @@ export const NotificationsScreen: React.FC<{ navigation: any }> = ({ navigation 
     })).filter((sec) => sec.data.length > 0);
   }, [items, tab, category]);
 
+  const tabCount = (id: string) => {
+    if (id === 'all') return counts.total;
+    if (id === 'unread') return counts.unread;
+    if (id === 'messages') return counts.messages;
+    if (id === 'support') return counts.support;
+    return 0;
+  };
+
   return (
-    <ScreenContainer>
+    <ScreenContainer style={{ backgroundColor: COLORS.figmaBg }}>
       <ScreenHeader
         title="Notifications"
+        subtitle="Stay updated on your TechGuild activity."
         onBack={() => navigation.goBack()}
-        right={
-          <>
-            <IconButton
-              icon={<Settings size={19} color={COLORS.textHeading} />}
-              onPress={() => navigation.navigate('NotificationsSetting')}
-              accessibilityLabel="Notification preferences"
-            />
-            <IconButton
-              icon={<CheckCheck size={20} color={COLORS.brandBlue} />}
-              onPress={handleMarkAll}
-              accessibilityLabel="Mark all read"
-            />
-          </>
-        }
       />
 
       <View style={styles.filterWrap}>
-        <View style={styles.kpiRow}>
-          <MetricCard label="Total" value={counts.total} />
-          <MetricCard label="Unread" value={counts.unread} accentColor={COLORS.error} />
-          <MetricCard label="This Week" value={counts.thisWeek} accentColor={COLORS.info} />
+        {/* Action strip matching Figma 139:4693 */}
+        <View style={styles.actionRow}>
+          <Pressable onPress={handleMarkAll} style={styles.actionBtn}>
+            <CheckCheck size={15} color={COLORS.brandBlue} />
+            <Text style={styles.actionBtnText}>Mark all as read</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => navigation.navigate('NotificationsSetting')}
+            style={styles.actionBtn}
+          >
+            <Settings size={15} color={COLORS.textHeading} />
+            <Text style={[styles.actionBtnText, { color: COLORS.textHeading }]}>
+              Notification Settings
+            </Text>
+          </Pressable>
         </View>
 
+        {/* Tinted 4-tile Overview Strip matching Figma 139:4693 */}
+        <View style={styles.overviewCard}>
+          <Text style={styles.overviewTitle}>Notification Overview</Text>
+          <View style={styles.overviewGrid}>
+            <View style={[styles.ovTile, { backgroundColor: COLORS.paleBlue }]}>
+              <Text style={[styles.ovNum, { color: COLORS.brandBlue }]}>{counts.total}</Text>
+              <Text style={styles.ovLabel}>Total</Text>
+            </View>
+            <View style={[styles.ovTile, { backgroundColor: COLORS.redPale }]}>
+              <Text style={[styles.ovNum, { color: COLORS.figmaError }]}>{counts.unread}</Text>
+              <Text style={styles.ovLabel}>Unread</Text>
+            </View>
+            <View style={[styles.ovTile, { backgroundColor: COLORS.softBlue }]}>
+              <Text style={[styles.ovNum, { color: COLORS.blueDark }]}>{counts.thisWeek}</Text>
+              <Text style={styles.ovLabel}>This Week</Text>
+            </View>
+            <View style={[styles.ovTile, { backgroundColor: COLORS.greenPale }]}>
+              <Text style={[styles.ovNum, { color: COLORS.figmaSuccess }]}>{counts.thisMonth}</Text>
+              <Text style={styles.ovLabel}>This Month</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Pill tabs with counts */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {TABS.map((t) => (
-            <Chip key={t.id} label={t.label} selected={tab === t.id} onPress={() => setTab(t.id)} />
-          ))}
+          {TABS.map((t) => {
+            const active = tab === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => setTab(t.id)}
+                style={[styles.pillTab, active && styles.pillTabActive]}
+              >
+                <Text style={[styles.pillTabText, active && styles.pillTabTextActive]}>
+                  {t.label} ({tabCount(t.id)})
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
+        {/* Filter by Type */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {categories.map((c) => (
-            <Chip
-              key={c}
-              label={c.charAt(0).toUpperCase() + c.slice(1)}
-              selected={category === c}
-              onPress={() => setCategory(c)}
-            />
-          ))}
+          {categories.map((c) => {
+            const meta = CATEGORY_META[c] || CATEGORY_META.all;
+            const Icon = meta.icon;
+            const selected = category === c;
+            return (
+              <Pressable
+                key={c}
+                onPress={() => setCategory(c)}
+                style={[styles.catChip, selected && styles.catChipSelected]}
+              >
+                {selected ? (
+                  <CheckSquare size={14} color={COLORS.brandBlue} />
+                ) : (
+                  <Square size={14} color={COLORS.textMuted} />
+                )}
+                <Icon size={13} color={selected ? COLORS.brandBlue : COLORS.slate500} />
+                <Text style={[styles.catChipText, selected && { color: COLORS.brandBlue, fontWeight: FONT_WEIGHT.semibold }]}>
+                  {meta.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
 
@@ -234,38 +316,71 @@ export const NotificationsScreen: React.FC<{ navigation: any }> = ({ navigation 
             ) : undefined
           }
           ListEmptyComponent={
-            <EmptyState
-              title="All caught up"
-              message="New quest, milestone, message, and payment alerts will appear here."
-            />
+            <View style={styles.caughtUpCard}>
+              <View style={styles.caughtUpBell}>
+                <Bell size={28} color={COLORS.white} />
+              </View>
+              <Text style={styles.caughtUpTitle}>You're all caught up!</Text>
+              <Text style={styles.caughtUpSub}>
+                We'll notify you about new updates, messages, quest activities and more.
+              </Text>
+            </View>
           }
           renderSectionHeader={({ section: { title } }) => (
             <Text style={styles.sectionHeader}>{title}</Text>
           )}
-          renderItem={({ item }) => (
-            <AppCard style={[styles.card, !item.read && styles.unreadCard]}>
-              <Pressable
-                onPress={() => handlePressNotification(item)}
-                onLongPress={() => handleToggleRead(item)}
-                style={{ flex: 1, gap: 4 }}
-              >
-                <View style={styles.row}>
-                  <StatusBadge label={item.type} tone={item.read ? 'neutral' : 'primary'} />
-                  <Text style={styles.time}>{item.time || item.group}</Text>
+          renderItem={({ item }) => {
+            const meta = CATEGORY_META[item.type] || CATEGORY_META.all;
+            const Icon = meta.icon;
+            return (
+              <AppCard style={[styles.card, !item.read && styles.unreadCard]}>
+                <View style={[styles.catIconBox, { backgroundColor: meta.bg }]}>
+                  <Icon size={18} color={meta.fg} />
                 </View>
-                <Text style={styles.title}>{item.title}</Text>
-                <Text style={styles.desc}>{item.description}</Text>
-                {item.actionUrl ? (
-                  <Text style={styles.actionHint}>{item.actionLabel || 'Tap to view →'}</Text>
-                ) : null}
-              </Pressable>
-              <IconButton
-                icon={<Trash2 size={16} color={COLORS.error} />}
-                onPress={() => handleDelete(item.id)}
-                accessibilityLabel="Delete notification"
-              />
-            </AppCard>
-          )}
+                <Pressable
+                  onPress={() => handlePressNotification(item)}
+                  onLongPress={() => handleToggleRead(item)}
+                  style={{ flex: 1, gap: 3 }}
+                >
+                  <View style={styles.row}>
+                    {!item.read ? <View style={styles.unreadDot} /> : null}
+                    <Text style={styles.title} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                  </View>
+                  <Text style={styles.desc} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                  <View style={styles.metaLine}>
+                    <Text style={styles.time}>
+                      {item.time || item.group} · {meta.label}
+                    </Text>
+                    {!item.read ? <StatusBadge label="Unread" tone="primary" /> : null}
+                  </View>
+                  <View style={styles.itemActions}>
+                    {item.actionUrl ? (
+                      <Pressable
+                        onPress={() => handlePressNotification(item)}
+                        style={styles.ctaPill}
+                      >
+                        <Text style={styles.ctaPillText}>
+                          {item.actionLabel || 'View →'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      onPress={() => handleDelete(item.id)}
+                      hitSlop={8}
+                      accessibilityLabel="Delete notification"
+                      style={styles.trashBtn}
+                    >
+                      <Trash2 size={15} color={COLORS.textMuted} />
+                    </Pressable>
+                  </View>
+                </Pressable>
+              </AppCard>
+            );
+          }}
         />
       )}
     </ScreenContainer>
@@ -273,24 +388,193 @@ export const NotificationsScreen: React.FC<{ navigation: any }> = ({ navigation 
 };
 
 const styles = StyleSheet.create({
-  filterWrap: { padding: SPACING.lg, paddingBottom: SPACING.sm, gap: SPACING.sm },
-  kpiRow: { flexDirection: 'row', gap: SPACING.sm },
-  chipRow: { gap: SPACING.xsMd, paddingVertical: 2 },
-  list: { padding: SPACING.lg, gap: SPACING.sm },
-  sectionHeader: {
+  filterWrap: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.sm,
+    gap: SPACING.smMd,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    borderRadius: RADIUS.lg,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.smMd,
+  },
+  actionBtnText: {
     fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.brandBlue,
+  },
+  overviewCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.card,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.figmaBorderSubtle,
+    gap: SPACING.sm,
+    ...SHADOWS.xs,
+  },
+  overviewTitle: {
+    fontSize: FONT_SIZE.sm,
     fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.textHeading,
+  },
+  overviewGrid: {
+    flexDirection: 'row',
+    gap: SPACING.xsMd,
+  },
+  ovTile: {
+    flex: 1,
+    borderRadius: RADIUS.lg,
+    paddingVertical: SPACING.smMd,
+    paddingHorizontal: SPACING.xs,
+    alignItems: 'center',
+  },
+  ovNum: {
+    fontSize: FONT_SIZE.xl,
+    fontWeight: FONT_WEIGHT.bold,
+  },
+  ovLabel: {
+    fontSize: FONT_SIZE.micro,
     color: COLORS.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    marginTop: 2,
+  },
+  chipRow: { gap: SPACING.xsMd, paddingVertical: 2 },
+  pillTab: {
+    paddingHorizontal: SPACING.mdLg,
+    paddingVertical: SPACING.xsMd,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.slate100,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  pillTabActive: {
+    backgroundColor: COLORS.brandBlue,
+    borderColor: COLORS.brandBlue,
+  },
+  pillTabText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
+    color: COLORS.textBody,
+  },
+  pillTabTextActive: {
+    color: COLORS.white,
+  },
+  catChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: SPACING.smMd,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  catChipSelected: {
+    borderColor: COLORS.brandBlue,
+    backgroundColor: COLORS.paleBlue,
+  },
+  catChipText: {
+    fontSize: FONT_SIZE.caption,
+    color: COLORS.textBody,
+  },
+  list: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.sm },
+  sectionHeader: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.textHeading,
     marginTop: SPACING.sm,
     marginBottom: 4,
   },
-  card: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.xs },
-  unreadCard: { borderColor: COLORS.borderBlue, backgroundColor: COLORS.iceBlue },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.md,
+    marginBottom: SPACING.xs,
+    padding: SPACING.md,
+    borderColor: COLORS.figmaBorderSubtle,
+  },
+  unreadCard: { borderColor: COLORS.borderBlue, backgroundColor: '#F8FBFF' },
+  catIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COLORS.brandBlue,
+  },
+  title: { flex: 1, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading },
+  desc: { fontSize: FONT_SIZE.xs, color: COLORS.textBody, lineHeight: 17 },
+  metaLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
   time: { fontSize: FONT_SIZE.caption, color: COLORS.textSecondary },
-  title: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading },
-  desc: { fontSize: FONT_SIZE.xs, color: COLORS.textBody },
-  actionHint: { fontSize: FONT_SIZE.caption, fontWeight: FONT_WEIGHT.semibold, color: COLORS.brandBlue, marginTop: 2 },
+  itemActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.xsMd,
+  },
+  ctaPill: {
+    backgroundColor: COLORS.brandBlue,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 5,
+    borderRadius: RADIUS.md,
+  },
+  ctaPillText: {
+    color: COLORS.white,
+    fontSize: FONT_SIZE.caption,
+    fontWeight: FONT_WEIGHT.semibold,
+  },
+  trashBtn: {
+    padding: 4,
+    marginLeft: 'auto',
+  },
+  caughtUpCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    padding: SPACING.xxl,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.figmaBorderSubtle,
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+  },
+  caughtUpBell: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: COLORS.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.xs,
+    ...SHADOWS.primaryBtn,
+  },
+  caughtUpTitle: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: FONT_WEIGHT.bold,
+    color: COLORS.textHeading,
+  },
+  caughtUpSub: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
 });

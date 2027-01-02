@@ -32,31 +32,41 @@ interface BrandLogoProps {
   inverted?: boolean;
   /** Matches website Auth/Nav monochrome wordmark when true; dark+blue split when false. */
   monochrome?: boolean;
+  /** Hide the icon mark and render the crisp split wordmark used in Figma mobile headers/drawers. */
+  hideMark?: boolean;
+  /** Override the "Guild" accent color (defaults to brandBlue, or #2563EB on mobile headers). */
+  guildColor?: string;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 28,
   inverted = false,
   monochrome = false,
+  hideMark = false,
+  guildColor: guildColorOverride,
 }) => {
-  const guildColor = inverted
-    ? monochrome
-      ? COLORS.white
-      : COLORS.lightBlue
-    : monochrome
-    ? COLORS.blackSoft
-    : COLORS.brandBlue;
+  const guildColor =
+    guildColorOverride ||
+    (inverted
+      ? monochrome
+        ? COLORS.white
+        : COLORS.lightBlue
+      : monochrome
+      ? COLORS.blackSoft
+      : COLORS.brandBlue);
 
   return (
     <View style={styles.row} accessibilityRole="image" accessibilityLabel="TechGuild">
-      <Image
-        source={BRAND_MARK}
-        resizeMode="contain"
-        style={[
-          { width: size, height: size },
-          inverted ? { tintColor: COLORS.white } : null,
-        ]}
-      />
+      {!hideMark ? (
+        <Image
+          source={BRAND_MARK}
+          resizeMode="contain"
+          style={[
+            { width: size, height: size },
+            inverted ? { tintColor: COLORS.white } : null,
+          ]}
+        />
+      ) : null}
       <Text style={[styles.text, { fontSize: Math.round(size * 0.78) }]}>
         <Text style={{ color: inverted ? COLORS.white : COLORS.blackSoft }}>Tech</Text>
         <Text style={{ color: guildColor }}>Guild</Text>

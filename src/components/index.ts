@@ -1,4 +1,7 @@
 export { BrandLogo, TechGuildMark } from './common/BrandLogo';
+export { FigmaNavDrawer } from './common/FigmaNavDrawer';
+export type { FigmaDrawerItem } from './common/FigmaNavDrawer';
+export { FigmaTopBar } from './common/FigmaTopBar';
 export {
   GoogleIcon,
   GitHubIcon,
@@ -12,13 +15,17 @@ export {
   AppCard,
   MetricCard,
   TrustCard,
+  TrustPointsCard,
+  DashboardHeroCard,
+  FigmaMetricCard,
+  FigmaTipBanner,
   GuildCard,
   StatusBadge,
   toneForStatus,
   Chip,
   TipBanner,
 } from './cards/Cards';
-export type { BadgeTone } from './cards/Cards';
+export type { BadgeTone, HeroStepItem } from './cards/Cards';
 export {
   ScreenContainer,
   ScreenHeader,

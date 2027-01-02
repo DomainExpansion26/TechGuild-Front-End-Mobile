@@ -1,19 +1,39 @@
 import React from 'react';
-import { View } from 'react-native';
-import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@react-navigation/drawer';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   BarChart3,
+  Bell,
   Building2,
+  Compass,
+  FileText,
   Files,
+  HelpCircle,
   IndianRupee,
   LayoutDashboard,
+  MessageSquare,
   Settings,
+  Shield,
+  ShieldCheck,
+  Star,
+  User,
   Users,
 } from 'lucide-react-native';
-import { BrandLogo } from '../../components';
-import { COLORS, SPACING } from '../../theme';
+import { FigmaDrawerItem, FigmaNavDrawer } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { COLORS } from '../../theme';
+
 import { AgencyDashboardScreen } from '../../flows/agency/AgencyDashboardScreen';
+import { AgencyProfileScreen } from '../../flows/agency/AgencyProfileScreen';
+import { AgencyProfileWizardScreen } from '../../flows/agency/AgencyProfileWizardScreen';
+import { BusinessVerificationScreen } from '../../flows/client/BusinessVerificationScreen';
+import { IndividualQuestBoardScreen } from '../../flows/individual/IndividualQuestBoardScreen';
+import { QuestDetailScreen } from '../../flows/individual/QuestDetailScreen';
+import { MyApplicationsScreen } from '../../flows/individual/MyApplicationsScreen';
+import { RankProgressionScreen } from '../../flows/individual/RankProgressionScreen';
+import { ReviewsScreen } from '../../flows/individual/ReviewsScreen';
+import { MessagesScreen } from '../../flows/shared/Chat/MessagesScreen';
+import { ChatRoomScreen } from '../../flows/shared/Chat/ChatRoomScreen';
 import { PlaceholderModuleScreen } from '../../flows/shared/PlaceholderModuleScreen';
 import { NotificationsScreen } from '../../flows/shared/Notifications/NotificationsScreen';
 import { SettingsHubScreen } from '../../flows/shared/Settings/SettingsHubScreen';
@@ -35,7 +55,7 @@ const makePlaceholder = (title: string) => (props: any) => (
     title={title}
     subtitle="Agency module"
     showMenu
-    moduleNote={`Agency "${title}" is a placeholder stub on the existing website (zero APIs wired).`}
+    moduleNote={`Agency "${title}" is a placeholder stub on the existing website (zero dedicated backend APIs wired).`}
   />
 );
 
@@ -48,6 +68,16 @@ const AgencyReports = makePlaceholder('Reports');
 const AgencyStack: React.FC = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="AgencyDashboard" component={AgencyDashboardScreen} />
+    <Stack.Screen name="AgencyProfile" component={AgencyProfileScreen} />
+    <Stack.Screen name="AgencyProfileWizard" component={AgencyProfileWizardScreen} />
+    <Stack.Screen name="AgencyVerification" component={BusinessVerificationScreen} />
+    <Stack.Screen name="QuestBoardTab" component={IndividualQuestBoardScreen} />
+    <Stack.Screen name="QuestDetail" component={QuestDetailScreen} />
+    <Stack.Screen name="MyApplications" component={MyApplicationsScreen} />
+    <Stack.Screen name="RankProgression" component={RankProgressionScreen} />
+    <Stack.Screen name="Reviews" component={ReviewsScreen} />
+    <Stack.Screen name="Messages" component={MessagesScreen} />
+    <Stack.Screen name="ChatRoom" component={ChatRoomScreen} />
     <Stack.Screen name="AgencyProjects" component={AgencyProjects} />
     <Stack.Screen name="AgencyClients" component={AgencyClients} />
     <Stack.Screen name="AgencyTeam" component={AgencyTeam} />
@@ -66,30 +96,65 @@ const AgencyStack: React.FC = () => (
   </Stack.Navigator>
 );
 
+// Aligned to Figma Agency Dashboard (1:24505) sidebar items
+const AGENCY_DRAWER_PRIMARY: FigmaDrawerItem[] = [
+  { label: 'Dashboard', icon: LayoutDashboard, target: 'AgencyDashboard' },
+  { label: 'Profile (Guild Card)', icon: User, target: 'AgencyProfile' },
+  { label: 'Quest Board', icon: Compass, target: 'QuestBoardTab' },
+  { label: 'My Applications', icon: FileText, target: 'MyApplications' },
+  { label: 'Messages', icon: MessageSquare, target: 'Messages' },
+  { label: 'Reputation & Rank', icon: Shield, target: 'RankProgression' },
+  { label: 'Verification Hub', icon: ShieldCheck, target: 'AgencyVerification' },
+  { label: 'Reviews & Feedback', icon: Star, target: 'Reviews' },
+  { label: 'Notifications', icon: Bell, target: 'Notifications' },
+  { label: 'Settings', icon: Settings, target: 'SettingsHub' },
+  { label: 'Help & Support', icon: HelpCircle, target: 'HelpSupport' },
+];
+
+const AGENCY_DRAWER_SECONDARY: FigmaDrawerItem[] = [
+  { label: 'Projects (Preview)', icon: Files, target: 'AgencyProjects' },
+  { label: 'Clients (Preview)', icon: Building2, target: 'AgencyClients' },
+  { label: 'Team (Preview)', icon: Users, target: 'AgencyTeam' },
+  { label: 'Payments (Preview)', icon: IndianRupee, target: 'AgencyPayments' },
+  { label: 'Reports (Preview)', icon: BarChart3, target: 'AgencyReports' },
+];
+
 const AgencyDrawerContent = (props: any) => {
+  const { user, role } = useAuth();
+  const homeRoute = props.state?.routes?.[0];
+  const nestedState = homeRoute?.state;
+  const activeStackRoute =
+    nestedState && Array.isArray(nestedState.routes)
+      ? nestedState.routes[nestedState.index ?? 0]?.name
+      : 'AgencyDashboard';
+
+  const displayName = user?.name || user?.email || 'Agency';
   const go = (screen: string) => {
     props.navigation.closeDrawer();
     props.navigation.navigate('AgencyHome', { screen });
   };
+
   return (
-    <DrawerContentScrollView {...props}>
-      <View style={{ padding: SPACING.lg, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft, marginBottom: SPACING.sm }}>
-        <BrandLogo size={26} />
-      </View>
-      <DrawerItem label="Dashboard" icon={({ color }) => <LayoutDashboard size={18} color={color} />} onPress={() => go('AgencyDashboard')} />
-      <DrawerItem label="Projects" icon={({ color }) => <Files size={18} color={color} />} onPress={() => go('AgencyProjects')} />
-      <DrawerItem label="Clients" icon={({ color }) => <Building2 size={18} color={color} />} onPress={() => go('AgencyClients')} />
-      <DrawerItem label="Team Management" icon={({ color }) => <Users size={18} color={color} />} onPress={() => go('AgencyTeam')} />
-      <DrawerItem label="Payments" icon={({ color }) => <IndianRupee size={18} color={color} />} onPress={() => go('AgencyPayments')} />
-      <DrawerItem label="Reports" icon={({ color }) => <BarChart3 size={18} color={color} />} onPress={() => go('AgencyReports')} />
-      <DrawerItem label="Settings" icon={({ color }) => <Settings size={18} color={color} />} onPress={() => go('SettingsHub')} />
-    </DrawerContentScrollView>
+    <FigmaNavDrawer
+      items={AGENCY_DRAWER_PRIMARY}
+      secondaryItems={AGENCY_DRAWER_SECONDARY}
+      activeRoute={activeStackRoute || 'AgencyDashboard'}
+      userName={displayName}
+      userRole={role === 'agency_admin' ? 'Agency Admin' : 'Agency'}
+      onNavigate={go}
+      onClose={() => props.navigation.closeDrawer()}
+      onPressProfile={() => go('AgencyProfile')}
+    />
   );
 };
 
 export const AgencyNavigator: React.FC = () => (
   <Drawer.Navigator
-    screenOptions={{ headerShown: false, drawerActiveTintColor: COLORS.brandBlue }}
+    screenOptions={{
+      headerShown: false,
+      drawerActiveTintColor: COLORS.blue,
+      drawerStyle: { width: 320, backgroundColor: COLORS.white },
+    }}
     drawerContent={(props) => <AgencyDrawerContent {...props} />}
   >
     <Drawer.Screen name="AgencyHome" component={AgencyStack} />

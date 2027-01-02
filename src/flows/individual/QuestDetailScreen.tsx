@@ -5,6 +5,7 @@ import {
   AppCard,
   AppModal,
   AppTextInput,
+  AuthCheckbox,
   Chip,
   ErrorState,
   IconButton,
@@ -37,6 +38,8 @@ export const QuestDetailScreen: React.FC<{ navigation: any; route: any }> = ({
   const [proposedBudget, setProposedBudget] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [estimatedDuration, setEstimatedDuration] = useState('14 days');
+  const [paymentType, setPaymentType] = useState<'milestone_wise' | 'advance_plus_completion'>('milestone_wise');
+  const [commitmentAccepted, setCommitmentAccepted] = useState(false);
   const [applyLoading, setApplyLoading] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
 
@@ -84,7 +87,7 @@ export const QuestDetailScreen: React.FC<{ navigation: any; route: any }> = ({
     }
   };
 
-  // Fixes the website bug where Apply modal did not call POST /v1/quests/:id/apply
+  // Wired to live OpenAPI POST /v1/quests/{id}/apply (requires commitment_accepted)
   const handleApply = async () => {
     setApplyError(null);
     if (coverLetter.trim().length < 10) {
@@ -96,6 +99,10 @@ export const QuestDetailScreen: React.FC<{ navigation: any; route: any }> = ({
       setApplyError('Please enter a valid proposed budget.');
       return;
     }
+    if (!commitmentAccepted) {
+      setApplyError('Please confirm your commitment to the quest timeline and deliverables.');
+      return;
+    }
     setApplyLoading(true);
     try {
       await questsApi.applyToQuest(questId, {
@@ -103,10 +110,14 @@ export const QuestDetailScreen: React.FC<{ navigation: any; route: any }> = ({
         proposed_budget: budgetNum,
         currency,
         estimated_duration: estimatedDuration.trim() || '14 days',
+        commitment_accepted: true,
+        payment_type: paymentType,
+        ...(paymentType === 'advance_plus_completion' ? { advance_percentage: 30 } : {}),
       });
       setApplyOpen(false);
       setCoverLetter('');
       setProposedBudget('');
+      setCommitmentAccepted(false);
       dispatch(showSnackbar({ message: 'Application submitted successfully!', type: 'success' }));
     } catch (err) {
       setApplyError(getErrorMessage(err, 'Could not submit application.'));
@@ -216,6 +227,27 @@ export const QuestDetailScreen: React.FC<{ navigation: any; route: any }> = ({
           onChangeText={setEstimatedDuration}
           required
         />
+        <Text style={styles.currLabel}>Payment Schedule</Text>
+        <View style={[styles.chipWrap, { marginBottom: SPACING.md }]}>
+          <Chip
+            label="Milestone-wise"
+            selected={paymentType === 'milestone_wise'}
+            onPress={() => setPaymentType('milestone_wise')}
+          />
+          <Chip
+            label="30% Advance + 70% Completion"
+            selected={paymentType === 'advance_plus_completion'}
+            onPress={() => setPaymentType('advance_plus_completion')}
+          />
+        </View>
+        <View style={{ marginBottom: SPACING.md }}>
+          <AuthCheckbox
+            checked={commitmentAccepted}
+            onToggle={() => setCommitmentAccepted((prev) => !prev)}
+            accessibilityLabel="Confirm quest delivery commitment"
+            label="I commit to delivering the agreed scope, quality, and timeline for this quest."
+          />
+        </View>
         <PrimaryButton title="Submit Application" onPress={handleApply} loading={applyLoading} />
       </AppModal>
     </ScreenContainer>

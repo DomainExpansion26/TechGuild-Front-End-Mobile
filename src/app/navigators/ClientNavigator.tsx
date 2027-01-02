@@ -1,13 +1,14 @@
 import React from 'react';
-import { View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@react-navigation/drawer';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   BarChart3,
   Bell,
   Building2,
+  ClipboardCheck,
   Compass,
+  CreditCard,
   FileText,
   HelpCircle,
   IndianRupee,
@@ -17,11 +18,11 @@ import {
   NotebookText,
   Settings,
   ShieldCheck,
-  Star,
   User,
 } from 'lucide-react-native';
-import { BrandLogo } from '../../components';
-import { COLORS, FONT_SIZE, SPACING } from '../../theme';
+import { FigmaDrawerItem, FigmaNavDrawer } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { COLORS, FONT_SIZE } from '../../theme';
 
 import { ClientDashboardScreen } from '../../flows/client/ClientDashboardScreen';
 import { ClientProfileScreen } from '../../flows/client/ClientProfileScreen';
@@ -70,11 +71,30 @@ const MORE_ENTRIES: MenuEntry[] = [
   { label: 'Analytics & Reputation', desc: 'Trust score & verification', icon: BarChart3, target: 'CompanyReputation' },
   { label: 'Finance & Escrow', desc: 'Razorpay funding, release & refunds', icon: IndianRupee, target: 'ClientFinance' },
   { label: 'Guild Hall', desc: 'Community feed & polls', icon: Building2, target: 'GuildHall' },
-  { label: 'Subscription (Preview)', desc: 'Plans & add-ons preview', icon: Star, target: 'Subscription' },
+  { label: 'Subscription (Preview)', desc: 'Plans & add-ons preview', icon: CreditCard, target: 'Subscription' },
   { label: 'Verification Hub', desc: 'Business & individual KYC', icon: ShieldCheck, target: 'VerificationHub' },
   { label: 'Notifications', desc: 'Recent alerts & updates', icon: Bell, target: 'Notifications' },
   { label: 'Settings', desc: 'Security, 2FA, billing & sign out', icon: Settings, target: 'SettingsHub' },
   { label: 'Help & Support', desc: 'FAQs & contact options', icon: HelpCircle, target: 'HelpSupport' },
+];
+
+const DRAWER_PRIMARY_ITEMS: FigmaDrawerItem[] = [
+  { label: 'Dashboard', icon: LayoutDashboard, target: 'ClientTabs', params: { screen: 'DashboardTab' } },
+  { label: 'Company Profile', icon: User, target: 'ClientProfile' },
+  { label: 'Quest Board', icon: Compass, target: 'ClientTabs', params: { screen: 'QuestBoardTab' } },
+  { label: 'Applications', icon: FileText, target: 'ClientApplications' },
+  { label: 'Active Quests', icon: ClipboardCheck, target: 'ClientActiveQuests' },
+  { label: 'Analytics & Reputation', icon: BarChart3, target: 'CompanyReputation' },
+  { label: 'Verification Hub', icon: ShieldCheck, target: 'VerificationHub' },
+  { label: 'Finance & Escrow', icon: IndianRupee, target: 'ClientFinance' },
+  { label: 'Notifications', icon: Bell, target: 'Notifications' },
+  { label: 'Settings', icon: Settings, target: 'SettingsHub' },
+  { label: 'Help & Support', icon: HelpCircle, target: 'HelpSupport' },
+];
+
+const DRAWER_SECONDARY_ITEMS: FigmaDrawerItem[] = [
+  { label: 'Guild Hall', icon: Building2, target: 'GuildHall' },
+  { label: 'Subscription (Preview)', icon: CreditCard, target: 'Subscription' },
 ];
 
 const ClientMoreScreen = (props: any) => (
@@ -85,7 +105,7 @@ const ClientTabs: React.FC = () => (
   <Tab.Navigator
     screenOptions={{
       headerShown: false,
-      tabBarActiveTintColor: COLORS.brandBlue,
+      tabBarActiveTintColor: COLORS.blue,
       tabBarInactiveTintColor: COLORS.textSecondary,
       tabBarLabelStyle: { fontSize: FONT_SIZE.micro, fontWeight: '600' },
       tabBarStyle: { backgroundColor: COLORS.white, borderTopColor: COLORS.borderSoft },
@@ -156,34 +176,46 @@ const ClientStack: React.FC = () => (
 );
 
 const CustomDrawerContent = (props: any) => {
-  const go = (screen: string) => {
+  const { user } = useAuth();
+  const homeRoute = props.state?.routes?.[0];
+  const nestedState = homeRoute?.state;
+  const activeStackRoute =
+    nestedState && Array.isArray(nestedState.routes)
+      ? nestedState.routes[nestedState.index ?? 0]?.name
+      : 'ClientTabs';
+
+  const displayName =
+    user?.name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(' ') ||
+    user?.email ||
+    'Client';
+
+  const go = (screen: string, params?: Record<string, unknown>) => {
     props.navigation.closeDrawer();
-    props.navigation.navigate('ClientHome', { screen });
+    props.navigation.navigate('ClientHome', { screen, params });
   };
+
   return (
-    <DrawerContentScrollView {...props}>
-      <View style={{ padding: SPACING.lg, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft, marginBottom: SPACING.sm }}>
-        <BrandLogo size={26} />
-      </View>
-      <DrawerItem label="Dashboard" icon={({ color }) => <LayoutDashboard size={18} color={color} />} onPress={() => go('ClientTabs')} />
-      {MORE_ENTRIES.map((e) => {
-        const Icon = e.icon;
-        return (
-          <DrawerItem
-            key={e.label}
-            label={e.label}
-            icon={({ color }) => <Icon size={18} color={color} />}
-            onPress={() => go(e.target)}
-          />
-        );
-      })}
-    </DrawerContentScrollView>
+    <FigmaNavDrawer
+      items={DRAWER_PRIMARY_ITEMS}
+      secondaryItems={DRAWER_SECONDARY_ITEMS}
+      activeRoute={activeStackRoute || 'ClientTabs'}
+      userName={displayName}
+      userRole="Client"
+      onNavigate={go}
+      onClose={() => props.navigation.closeDrawer()}
+      onPressProfile={() => go('ClientProfile')}
+    />
   );
 };
 
 export const ClientNavigator: React.FC = () => (
   <Drawer.Navigator
-    screenOptions={{ headerShown: false, drawerActiveTintColor: COLORS.brandBlue }}
+    screenOptions={{
+      headerShown: false,
+      drawerActiveTintColor: COLORS.blue,
+      drawerStyle: { width: 320, backgroundColor: COLORS.white },
+    }}
     drawerContent={(props) => <CustomDrawerContent {...props} />}
   >
     <Drawer.Screen name="ClientHome" component={ClientStack} />

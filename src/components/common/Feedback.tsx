@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Inbox,
@@ -494,28 +495,66 @@ export const SnackbarHost: React.FC = () => {
     return null;
   }
 
-  const bg = {
-    success: COLORS.greenDark,
-    error: COLORS.redDark,
-    warning: COLORS.orangeBrown,
-    info: COLORS.darkNavy,
+  // Aligned to Figma Section 7: TechGuild Notification & Snackbar Design System
+  // (12px radius, white surface, subtle border, soft ambient shadow, semantic left-edge icon, dismiss action)
+  const palette = {
+    success: {
+      accent: COLORS.figmaSuccess,
+      iconBg: COLORS.greenPale,
+      border: COLORS.greenLight,
+      Icon: CheckCircle2,
+    },
+    error: {
+      accent: COLORS.figmaError,
+      iconBg: COLORS.redPale,
+      border: COLORS.redLight,
+      Icon: AlertCircle,
+    },
+    warning: {
+      accent: COLORS.figmaWarning,
+      iconBg: COLORS.amberPale,
+      border: COLORS.amberLight,
+      Icon: AlertTriangle,
+    },
+    info: {
+      accent: COLORS.blue,
+      iconBg: COLORS.paleBlue,
+      border: COLORS.lightBlue,
+      Icon: Info,
+    },
   }[type];
 
+  const Icon = palette.Icon;
+
   return (
-    <Pressable
-      onPress={() => dispatch(hideSnackbar())}
+    <View
       accessibilityRole="alert"
       style={[
         styles.snackbar,
-        { backgroundColor: bg, bottom: Math.max(insets.bottom, 12) + 12 },
+        {
+          borderColor: palette.border,
+          bottom: Math.max(insets.bottom, 12) + 12,
+        },
       ]}
     >
+      <View style={[styles.snackAccentBar, { backgroundColor: palette.accent }]} />
+      <View style={[styles.snackIconBox, { backgroundColor: palette.iconBg }]}>
+        <Icon size={18} color={palette.accent} />
+      </View>
       <View style={styles.flex}>
         {title ? <Text style={styles.snackTitle}>{title}</Text> : null}
         <Text style={styles.snackMsg}>{message}</Text>
       </View>
-      <X size={16} color={COLORS.white} />
-    </Pressable>
+      <Pressable
+        onPress={() => dispatch(hideSnackbar())}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss notification"
+        style={styles.snackDismiss}
+      >
+        <X size={16} color={COLORS.textSecondary} />
+      </Pressable>
+    </View>
   );
 };
 
@@ -835,22 +874,44 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: SPACING.lg,
     right: SPACING.lg,
-    borderRadius: RADIUS.lg,
-    paddingHorizontal: SPACING.lg,
+    maxWidth: 420,
+    alignSelf: 'center',
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderRadius: 12,
     paddingVertical: SPACING.md,
+    paddingRight: SPACING.md,
+    paddingLeft: 0,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.md,
-    ...SHADOWS.modal,
+    gap: SPACING.smMd,
+    ...SHADOWS.md,
     zIndex: 9999,
   } as ViewStyle,
+  snackAccentBar: {
+    width: 4,
+    alignSelf: 'stretch',
+  },
+  snackIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  snackDismiss: {
+    padding: 4,
+  },
   snackTitle: {
-    color: COLORS.white,
+    color: COLORS.textPrimary,
     fontSize: FONT_SIZE.sm,
     fontWeight: FONT_WEIGHT.bold,
+    marginBottom: 1,
   },
   snackMsg: {
-    color: COLORS.white,
-    fontSize: FONT_SIZE.sm,
+    color: COLORS.textBody,
+    fontSize: FONT_SIZE.xs,
+    lineHeight: 17,
   },
 });

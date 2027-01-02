@@ -1,12 +1,13 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@react-navigation/drawer';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
-  BarChart3,
   Bell,
   Building2,
+  ClipboardCheck,
   Compass,
+  CreditCard,
   FileText,
   HelpCircle,
   IndianRupee,
@@ -15,14 +16,15 @@ import {
   MoreHorizontal,
   NotebookText,
   Settings,
+  Shield,
   ShieldCheck,
   Star,
   User,
   Users,
 } from 'lucide-react-native';
-import { BrandLogo } from '../../components';
-import { COLORS, FONT_SIZE, SPACING } from '../../theme';
-import { View } from 'react-native';
+import { FigmaDrawerItem, FigmaNavDrawer } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { COLORS, FONT_SIZE } from '../../theme';
 
 import { IndividualDashboardScreen } from '../../flows/individual/IndividualDashboardScreen';
 import { IndividualProfileScreen } from '../../flows/individual/IndividualProfileScreen';
@@ -75,16 +77,38 @@ const Drawer = createDrawerNavigator();
 const MORE_ENTRIES: MenuEntry[] = [
   { label: 'Profile (Guild Card)', desc: 'View & edit your public profile', icon: User, target: 'IndividualProfile' },
   { label: 'My Applications', desc: 'Track proposals & status', icon: FileText, target: 'MyApplications' },
-  { label: 'Analytics & Rank', desc: 'F → SSS ladder & trust points', icon: BarChart3, target: 'RankProgression' },
-  { label: 'Finance & Wallet', desc: 'Earnings, withdrawals & escrow', icon: IndianRupee, target: 'IndividualFinance' },
-  { label: 'Party Formation', desc: 'Create or join multi-skill parties', icon: Users, target: 'PartyFormation' },
+  { label: 'Reputation & Rank', desc: 'F → SSS ladder & trust points', icon: Shield, target: 'RankProgression' },
+  { label: 'Earnings & Payouts', desc: 'Direct payments, withdrawals & payouts', icon: IndianRupee, target: 'IndividualFinance' },
+  { label: 'Party Management', desc: 'Create or join multi-skill parties', icon: Users, target: 'PartyFormation' },
   { label: 'Guild Hall', desc: 'Community discussions & polls', icon: Building2, target: 'GuildHall' },
   { label: 'Reviews & Feedback', desc: 'Client ratings & testimonials', icon: Star, target: 'Reviews' },
-  { label: 'Subscription (Preview)', desc: 'Plans & add-ons preview', icon: Star, target: 'Subscription' },
-  { label: 'Verification (KYC)', desc: 'Verify identity & earn +40 TP', icon: ShieldCheck, target: 'IndividualVerification' },
+  { label: 'Subscription (Preview)', desc: 'Plans & add-ons preview', icon: CreditCard, target: 'Subscription' },
+  { label: 'Verification Hub', desc: 'Verify identity & earn +40 TP', icon: ShieldCheck, target: 'IndividualVerification' },
   { label: 'Notifications', desc: 'Recent alerts & updates', icon: Bell, target: 'Notifications' },
   { label: 'Settings', desc: 'Security, 2FA, privacy & sign out', icon: Settings, target: 'SettingsHub' },
   { label: 'Help & Support', desc: 'FAQs & contact options', icon: HelpCircle, target: 'HelpSupport' },
+];
+
+// Matches Figma NavDrawer (1:2441) exact item order and labels
+const DRAWER_PRIMARY_ITEMS: FigmaDrawerItem[] = [
+  { label: 'Dashboard', icon: LayoutDashboard, target: 'IndividualTabs', params: { screen: 'DashboardTab' } },
+  { label: 'Profile (Guild Card)', icon: User, target: 'IndividualProfile' },
+  { label: 'Quest Board', icon: Compass, target: 'IndividualTabs', params: { screen: 'QuestBoardTab' } },
+  { label: 'My Applications', icon: FileText, target: 'MyApplications' },
+  { label: 'Active Quests', icon: ClipboardCheck, target: 'IndividualTabs', params: { screen: 'TasksTab' } },
+  { label: 'Party Management', icon: Users, target: 'PartyFormation' },
+  { label: 'Reputation & Rank', icon: Shield, target: 'RankProgression' },
+  { label: 'Verification Hub', icon: ShieldCheck, target: 'IndividualVerification' },
+  { label: 'Earnings & Payouts', icon: IndianRupee, target: 'IndividualFinance' },
+  { label: 'Reviews & Feedback', icon: Star, target: 'Reviews' },
+  { label: 'Notifications', icon: Bell, target: 'Notifications' },
+  { label: 'Settings', icon: Settings, target: 'SettingsHub' },
+  { label: 'Help & Support', icon: HelpCircle, target: 'HelpSupport' },
+];
+
+const DRAWER_SECONDARY_ITEMS: FigmaDrawerItem[] = [
+  { label: 'Guild Hall', icon: Building2, target: 'GuildHall' },
+  { label: 'Subscription (Preview)', icon: CreditCard, target: 'Subscription' },
 ];
 
 const IndividualMoreScreen = (props: any) => (
@@ -95,7 +119,7 @@ const IndividualTabs: React.FC = () => (
   <Tab.Navigator
     screenOptions={{
       headerShown: false,
-      tabBarActiveTintColor: COLORS.brandBlue,
+      tabBarActiveTintColor: COLORS.blue,
       tabBarInactiveTintColor: COLORS.textSecondary,
       tabBarLabelStyle: { fontSize: FONT_SIZE.micro, fontWeight: '600' },
       tabBarStyle: { backgroundColor: COLORS.white, borderTopColor: COLORS.borderSoft },
@@ -174,34 +198,46 @@ const IndividualStack: React.FC = () => (
 );
 
 const CustomDrawerContent = (props: any) => {
-  const go = (screen: string) => {
+  const { user } = useAuth();
+  const homeRoute = props.state?.routes?.[0];
+  const nestedState = homeRoute?.state;
+  const activeStackRoute =
+    nestedState && Array.isArray(nestedState.routes)
+      ? nestedState.routes[nestedState.index ?? 0]?.name
+      : 'IndividualTabs';
+
+  const displayName =
+    user?.name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(' ') ||
+    user?.email ||
+    'Freelancer';
+
+  const go = (screen: string, params?: Record<string, unknown>) => {
     props.navigation.closeDrawer();
-    props.navigation.navigate('IndividualHome', { screen });
+    props.navigation.navigate('IndividualHome', { screen, params });
   };
+
   return (
-    <DrawerContentScrollView {...props}>
-      <View style={{ padding: SPACING.lg, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft, marginBottom: SPACING.sm }}>
-        <BrandLogo size={26} />
-      </View>
-      <DrawerItem label="Dashboard" icon={({ color }) => <LayoutDashboard size={18} color={color} />} onPress={() => go('IndividualTabs')} />
-      {MORE_ENTRIES.map((e) => {
-        const Icon = e.icon;
-        return (
-          <DrawerItem
-            key={e.label}
-            label={e.label}
-            icon={({ color }) => <Icon size={18} color={color} />}
-            onPress={() => go(e.target)}
-          />
-        );
-      })}
-    </DrawerContentScrollView>
+    <FigmaNavDrawer
+      items={DRAWER_PRIMARY_ITEMS}
+      secondaryItems={DRAWER_SECONDARY_ITEMS}
+      activeRoute={activeStackRoute || 'IndividualTabs'}
+      userName={displayName}
+      userRole="Freelancer"
+      onNavigate={go}
+      onClose={() => props.navigation.closeDrawer()}
+      onPressProfile={() => go('IndividualProfile')}
+    />
   );
 };
 
 export const IndividualNavigator: React.FC = () => (
   <Drawer.Navigator
-    screenOptions={{ headerShown: false, drawerActiveTintColor: COLORS.brandBlue }}
+    screenOptions={{
+      headerShown: false,
+      drawerActiveTintColor: COLORS.blue,
+      drawerStyle: { width: 320, backgroundColor: COLORS.white },
+    }}
     drawerContent={(props) => <CustomDrawerContent {...props} />}
   >
     <Drawer.Screen name="IndividualHome" component={IndividualStack} />

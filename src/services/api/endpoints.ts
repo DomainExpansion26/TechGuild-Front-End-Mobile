@@ -39,10 +39,12 @@ export const ENDPOINTS = {
     AGENCY: '/v1/profile/agency',
     CLIENT: '/v1/profile/client',
     AVATAR: '/v1/profile/avatar',
+    COVER: '/v1/profile/cover',
     LOGO: '/v1/profile/logo',
     UPLOAD_RESUME: '/v1/profile/upload-resume',
     RESUME: '/v1/profile/resume',
     CHECK_SLUG: '/v1/profile/check-slug',
+    SLUG: '/v1/profile/slug',
     POINTS: '/v1/profile/points',
     EXPORT: '/v1/profile/export',
     PUBLIC_PROFILE: (slug: string) => `/v1/u/${encodeURIComponent(slug)}`,
@@ -60,19 +62,26 @@ export const ENDPOINTS = {
 
   QUESTS: {
     BASE: '/v1/quests',
+    ACTIVITY: '/v1/quests/activity',
     BOARD_SUMMARY: '/v1/quests/board/summary',
+    CLIENT_SUMMARY: '/v1/quests/client/summary',
     MY_WORK: '/v1/quests/my-work',
     SAVED: '/v1/quests/saved',
     DETAIL: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}`,
+    QUEST_ACTIVITY: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/activity`,
     PUBLISH: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/publish`,
     REJECT: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/reject`,
     SAVE: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/save`,
     APPLY: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/apply`,
     APPLICATIONS: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/applications`,
+    APPLICATION_DETAIL: (questId: string, applicationId: string) =>
+      `/v1/quests/${encodeURIComponent(questId)}/applications/${encodeURIComponent(applicationId)}`,
     ACCEPT_APPLICATION: (questId: string, applicationId: string) =>
       `/v1/quests/${encodeURIComponent(questId)}/applications/${encodeURIComponent(applicationId)}/accept`,
     REJECT_APPLICATION: (questId: string, applicationId: string) =>
       `/v1/quests/${encodeURIComponent(questId)}/applications/${encodeURIComponent(applicationId)}/reject`,
+    SHORTLIST_APPLICATION: (questId: string, applicationId: string) =>
+      `/v1/quests/${encodeURIComponent(questId)}/applications/${encodeURIComponent(applicationId)}/shortlist`,
     WITHDRAW_APPLICATION: (questId: string, applicationId: string) =>
       `/v1/quests/${encodeURIComponent(questId)}/applications/${encodeURIComponent(applicationId)}/withdraw`,
     MILESTONES: (questId: string) => `/v1/quests/${encodeURIComponent(questId)}/milestones`,
@@ -84,6 +93,8 @@ export const ENDPOINTS = {
       `/v1/quests/${encodeURIComponent(questId)}/milestones/${encodeURIComponent(milestoneId)}`,
     UPLOAD_MILESTONE_ATTACHMENT: (questId: string, milestoneId: string) =>
       `/v1/quests/${encodeURIComponent(questId)}/milestones/${encodeURIComponent(milestoneId)}/attachments`,
+    DELETE_MILESTONE_ATTACHMENT: (questId: string, milestoneId: string, attachmentId: string) =>
+      `/v1/quests/${encodeURIComponent(questId)}/milestones/${encodeURIComponent(milestoneId)}/attachments/${encodeURIComponent(attachmentId)}`,
     APPROVE_MILESTONE: (questId: string, milestoneId: string) =>
       `/v1/quests/${encodeURIComponent(questId)}/milestones/${encodeURIComponent(milestoneId)}/approve`,
     CANCEL_MILESTONE_APPROVAL: (questId: string, milestoneId: string) =>
@@ -108,6 +119,21 @@ export const ENDPOINTS = {
       `/v1/quests/${encodeURIComponent(questId)}/milestones/${encodeURIComponent(milestoneId)}/send-for-review`,
     SUBMIT_MILESTONE_FOR_RELEASE: (questId: string, milestoneId: string) =>
       `/v1/quests/${encodeURIComponent(questId)}/milestones/${encodeURIComponent(milestoneId)}/submit-for-release`,
+  },
+
+  FREELANCER_TASK_MANAGEMENT: {
+    SUMMARY: '/v1/freelancer/task-management/summary',
+    ACTIVE_QUESTS: '/v1/freelancer/task-management/quests/active',
+    QUEST_DASHBOARD: (questId: string) =>
+      `/v1/freelancer/task-management/quests/${encodeURIComponent(questId)}/dashboard`,
+    ACTIVITIES: '/v1/freelancer/task-management/activities',
+    EXPORTED_PACKAGES: '/v1/freelancer/task-management/exported-packages',
+    EXPORT_PACKAGE: (milestoneId: string) =>
+      `/v1/freelancer/task-management/milestones/${encodeURIComponent(milestoneId)}/export-package`,
+    SUBMIT_WORK: (milestoneId: string) =>
+      `/v1/freelancer/task-management/milestones/${encodeURIComponent(milestoneId)}/submit-work`,
+    VERIFY_MILESTONE: (milestoneId: string) =>
+      `/v1/freelancer/task-management/milestones/${encodeURIComponent(milestoneId)}/verify`,
   },
 
   CLIENT_TASK_MANAGEMENT: {
@@ -172,11 +198,27 @@ export const ENDPOINTS = {
   SETTINGS: {
     ACCOUNT: '/v1/settings/account',
     ACCOUNT_DEACTIVATE: '/v1/settings/account/deactivate',
+    EMAIL_CHANGE: '/v1/settings/account/email',
+    EMAIL_CHANGE_VERIFY: '/v1/settings/account/email/verify',
     NOTIFICATIONS: '/v1/settings/notifications',
     PRIVACY: '/v1/settings/privacy',
     SESSIONS: '/v1/settings/sessions',
     SESSIONS_OTHERS: '/v1/settings/sessions/others',
     SESSION_DETAIL: (id: string) => `/v1/settings/sessions/${encodeURIComponent(id)}`,
+  },
+
+  HELP: {
+    TICKET: '/v1/help/ticket',
+    TICKETS: '/v1/help/tickets',
+    TICKET_DETAIL: (tid: string) => `/v1/help/ticket/${encodeURIComponent(tid)}`,
+    FEEDBACK: '/v1/help/feedback',
+  },
+
+  ADMIN_HELP: {
+    TICKETS: '/v1/admin/help/tickets',
+    TICKET_DETAIL: (tid: string) => `/v1/admin/help/ticket/${encodeURIComponent(tid)}`,
+    TICKET_STATUS: (tid: string) => `/v1/admin/help/ticket/${encodeURIComponent(tid)}/status`,
+    FEEDBACK: '/v1/admin/help/feedback',
   },
 
   LOCATIONS: {
@@ -186,8 +228,12 @@ export const ENDPOINTS = {
 
   ADMIN_VERIFICATION: {
     QUEUE: '/v1/admin/verification/queue',
-    APPROVE: (id: string) => `/v1/admin/verification/${encodeURIComponent(id)}/approve`,
-    REJECT: (id: string) => `/v1/admin/verification/${encodeURIComponent(id)}/reject`,
+    AI_AUTO_ELIGIBLE: '/v1/admin/verification/ai-auto-eligible',
+    BULK_APPROVE: '/v1/admin/verification/bulk-approve',
+    MANUAL_REVIEW: '/v1/admin/verification/manual-review',
+    DETAIL: (id: string) => `/v1/admin/verification/${encodeURIComponent(id)}/detail`,
+    ESCALATE: (id: string) => `/v1/admin/verification/${encodeURIComponent(id)}/escalate`,
+    REVIEW: (id: string) => `/v1/admin/verification/${encodeURIComponent(id)}/review`,
   },
 
   SUBMISSIONS: {
@@ -220,10 +266,11 @@ export const ENDPOINTS = {
 
   VERIFICATION: {
     STATUS: '/v1/verification/status',
-    IDENTITY_STATUS: '/v1/verification/identity/status',
-    IDENTITY_SUBMIT: '/v1/verification/identity/submit',
-    BUSINESS_SUBMIT: '/v1/verification/business/submit',
-    RESUBMIT: (recordId: string) => `/v1/verification/resubmit/${encodeURIComponent(recordId)}`,
+    INDIVIDUAL_INFO: '/v1/verification/individual/info',
+    BUSINESS_INFO: '/v1/verification/business/info',
+    UPLOAD: '/v1/verification/upload',
+    BANK_DETAILS: '/v1/verification/bank-details',
+    SUBMIT: '/v1/verification/submit',
   },
 
   BILLING: {
@@ -259,9 +306,12 @@ export const ENDPOINTS = {
 
   COMMUNICATION: {
     CHANNELS: '/v1/communication/channels',
+    TEMPORARY_CHATS: '/v1/communication/temporary-chats',
     SEARCH: '/v1/communication/search',
     CENTRIFUGO_TOKEN: '/v1/communication/token',
     CHANNEL: (channelId: string) => `/v1/communication/channels/${encodeURIComponent(channelId)}`,
+    CHANNEL_END: (channelId: string) =>
+      `/v1/communication/channels/${encodeURIComponent(channelId)}/end`,
     CHANNEL_MUTE: (channelId: string) =>
       `/v1/communication/channels/${encodeURIComponent(channelId)}/mute`,
     PINNED_CHANNEL_MESSAGES: (channelId: string) =>

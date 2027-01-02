@@ -3,6 +3,9 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Briefcase, Clock, Layers, Calendar } from 'lucide-react-native';
 import {
   AppCard,
+  AppModal,
+  AppTextInput,
+  Chip,
   DangerButton,
   EmptyState,
   ErrorState,
@@ -28,6 +31,15 @@ export const ClientTasksScreen: React.FC<{ navigation: any }> = ({ navigation })
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Approve modal requires { feedback, rating } per live OpenAPI 3.1.0
+  const [approveTarget, setApproveTarget] = useState<Quest | null>(null);
+  const [approveFeedback, setApproveFeedback] = useState('');
+  const [approveRating, setApproveRating] = useState(5);
+
+  // Cancel approval modal requires { reason } per live OpenAPI 3.1.0
+  const [cancelTarget, setCancelTarget] = useState<Quest | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -75,16 +87,44 @@ export const ClientTasksScreen: React.FC<{ navigation: any }> = ({ navigation })
     load();
   }, [load]);
 
-  const handleQuestApproval = async (q: Quest, cancel: boolean) => {
-    setBusyId(q.id);
+  const handleConfirmApprove = async () => {
+    if (!approveTarget) return;
+    if (approveFeedback.trim().length < 3) {
+      dispatch(showSnackbar({ message: 'Please enter short feedback to complete the quest.', type: 'warning' }));
+      return;
+    }
+    setBusyId(approveTarget.id);
     try {
-      if (cancel) {
-        await taskManagementApi.cancelClientQuestApproval(q.id, {});
-        dispatch(showSnackbar({ message: 'Quest approval cancelled.', type: 'info' }));
-      } else {
-        await taskManagementApi.approveClientQuest(q.id, {});
-        dispatch(showSnackbar({ message: 'Quest approved!', type: 'success' }));
-      }
+      await taskManagementApi.approveClientQuest(approveTarget.id, {
+        feedback: approveFeedback.trim(),
+        rating: approveRating,
+      });
+      setApproveTarget(null);
+      setApproveFeedback('');
+      setApproveRating(5);
+      dispatch(showSnackbar({ message: 'Quest approved & completed!', type: 'success' }));
+      load(true);
+    } catch (err) {
+      dispatch(showSnackbar({ message: getErrorMessage(err, 'Approval failed.'), type: 'error' }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return;
+    if (cancelReason.trim().length < 3) {
+      dispatch(showSnackbar({ message: 'Please enter a reason to reopen this quest.', type: 'warning' }));
+      return;
+    }
+    setBusyId(cancelTarget.id);
+    try {
+      await taskManagementApi.cancelClientQuestApproval(cancelTarget.id, {
+        reason: cancelReason.trim(),
+      });
+      setCancelTarget(null);
+      setCancelReason('');
+      dispatch(showSnackbar({ message: 'Quest approval cancelled.', type: 'info' }));
       load(true);
     } catch (err) {
       dispatch(showSnackbar({ message: getErrorMessage(err, 'Action failed.'), type: 'error' }));
@@ -96,6 +136,7 @@ export const ClientTasksScreen: React.FC<{ navigation: any }> = ({ navigation })
   return (
     <ScreenContainer
       scroll
+      style={{ backgroundColor: COLORS.figmaBg }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
     >
       <ScreenHeader
@@ -157,7 +198,7 @@ export const ClientTasksScreen: React.FC<{ navigation: any }> = ({ navigation })
                       size="sm"
                       fullWidth={false}
                       loading={busyId === q.id}
-                      onPress={() => handleQuestApproval(q, true)}
+                      onPress={() => setCancelTarget(q)}
                     />
                   ) : (
                     <PrimaryButton
@@ -165,7 +206,7 @@ export const ClientTasksScreen: React.FC<{ navigation: any }> = ({ navigation })
                       size="sm"
                       fullWidth={false}
                       loading={busyId === q.id}
-                      onPress={() => handleQuestApproval(q, false)}
+                      onPress={() => setApproveTarget(q)}
                     />
                   )}
                 </View>
@@ -174,6 +215,57 @@ export const ClientTasksScreen: React.FC<{ navigation: any }> = ({ navigation })
           )}
         </View>
       )}
+
+      <AppModal
+        visible={Boolean(approveTarget)}
+        title="Approve & Complete Quest"
+        onClose={() => setApproveTarget(null)}
+      >
+        <Text style={styles.label}>Rating (1–5)</Text>
+        <View style={styles.chipRow}>
+          {[1, 2, 3, 4, 5].map((r) => (
+            <Chip
+              key={r}
+              label={`${r} ★`}
+              selected={approveRating === r}
+              onPress={() => setApproveRating(r)}
+            />
+          ))}
+        </View>
+        <AppTextInput
+          label="Completion Feedback"
+          placeholder="Share how the delivery went..."
+          value={approveFeedback}
+          onChangeText={setApproveFeedback}
+          multiline
+          required
+        />
+        <PrimaryButton
+          title="Submit Final Sign-Off"
+          onPress={handleConfirmApprove}
+          loading={busyId !== null}
+        />
+      </AppModal>
+
+      <AppModal
+        visible={Boolean(cancelTarget)}
+        title="Cancel Quest Approval"
+        onClose={() => setCancelTarget(null)}
+      >
+        <AppTextInput
+          label="Reason to Reopen"
+          placeholder="Explain why approval is being cancelled..."
+          value={cancelReason}
+          onChangeText={setCancelReason}
+          multiline
+          required
+        />
+        <DangerButton
+          title="Confirm Cancel Approval"
+          onPress={handleConfirmCancel}
+          loading={busyId !== null}
+        />
+      </AppModal>
     </ScreenContainer>
   );
 };
@@ -184,5 +276,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: SPACING.sm },
   title: { flex: 1, fontSize: FONT_SIZE.base, fontWeight: FONT_WEIGHT.bold, color: COLORS.textHeading },
   meta: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary, marginTop: 4 },
+  label: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold, color: COLORS.textHeading, marginBottom: SPACING.xs },
+  chipRow: { flexDirection: 'row', gap: SPACING.xsMd, marginBottom: SPACING.md },
   questActions: { marginTop: SPACING.sm, flexDirection: 'row', gap: SPACING.sm },
 });

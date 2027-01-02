@@ -1,33 +1,48 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Bell, Briefcase, CheckCircle2, FileText, HelpCircle, IndianRupee, PlusCircle } from 'lucide-react-native';
+import {
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  ClipboardList,
+  FileText,
+  HelpCircle,
+  IndianRupee,
+  PlusCircle,
+  Shield,
+  SlidersHorizontal,
+} from 'lucide-react-native';
 import {
   AppCard,
   AppModal,
   Chip,
-  IconButton,
+  DashboardHeroCard,
+  FigmaMetricCard,
+  FigmaTipBanner,
+  FigmaTopBar,
   LoadingView,
-  MetricCard,
   PrimaryButton,
   ScreenContainer,
-  ScreenHeader,
   SecondaryButton,
   SectionHeader,
   StatusBadge,
-  TipBanner,
-  TrustCard,
+  TrustPointsCard,
   toneForStatus,
 } from '../../components';
 import { SERVICE_CATEGORIES } from '../../constants/strings';
 import { TRUST_MILESTONES_INFO } from '../../constants/ranks';
 import { useAuth } from '../../context/AuthContext';
 import { profileApi, taskManagementApi } from '../../services/api/modules';
+import { useAppSelector } from '../../store';
 import { ClientProfile, Quest } from '../../types/models';
-import { COLORS, FONT_SIZE, FONT_WEIGHT, SPACING } from '../../theme';
+import { COLORS, FONT_SIZE, FONT_WEIGHT, RADIUS, SHADOWS, SPACING } from '../../theme';
 import { formatINR } from '../../utils';
 
 export const ClientDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { user } = useAuth();
+  const unreadCount = useAppSelector(
+    (s) => s.notifications.items.filter((n) => !n.read).length,
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [points, setPoints] = useState(0);
@@ -78,82 +93,144 @@ export const ClientDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
     load();
   }, [load]);
 
+  const companyDone = Boolean(profile?.company_name);
+  const prefsDone = Boolean(profile?.budget_range || profile?.team_size || profile?.project_types);
+  const questDone = metrics.active > 0 || metrics.completed > 0 || activeQuests.length > 0;
+  const kycDone = Boolean(profile?.is_verified || profile?.identity_verified);
+  const completedSteps = [companyDone, prefsDone, questDone, kycDone].filter(Boolean).length;
+  const greetingName = profile?.company_name || user?.first_name || user?.name?.split(' ')[0] || 'Client';
+
+  const heroSteps = [
+    {
+      label: 'Company Info',
+      icon: Building2,
+      done: companyDone,
+      onPress: () => navigation.navigate('ClientProfileWizard'),
+    },
+    {
+      label: 'Hiring Needs',
+      icon: SlidersHorizontal,
+      done: prefsDone,
+      onPress: () => navigation.navigate('ClientProfileWizard'),
+    },
+    {
+      label: 'Post Quest',
+      icon: Briefcase,
+      done: questDone,
+      onPress: () => navigation.navigate('CreateQuestWizard'),
+    },
+    {
+      label: 'Verify Business',
+      icon: Shield,
+      done: kycDone,
+      onPress: () => navigation.navigate('VerificationHub'),
+    },
+  ];
+
   return (
     <ScreenContainer
       scroll
+      style={{ backgroundColor: COLORS.figmaBg }}
+      contentStyle={styles.scrollContent}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
     >
-      <ScreenHeader
-        title={`Hi, ${profile?.company_name || user?.name?.split(' ')[0] || 'Client'}`}
-        subtitle="Client Dashboard"
+      <FigmaTopBar
         onMenu={() => navigation.getParent?.()?.openDrawer?.()}
-        right={
-          <IconButton
-            icon={<Bell size={22} color={COLORS.textHeading} />}
-            onPress={() => navigation.navigate('Notifications')}
-            accessibilityLabel="Notifications"
-          />
-        }
+        onNotifications={() => navigation.navigate('Notifications')}
+        onMessages={() => navigation.navigate('MessagesTab')}
+        onProfile={() => navigation.navigate('ClientProfile')}
+        unreadCount={unreadCount}
+        userName={greetingName}
+        searchPlaceholder="Search quests, talent or applications..."
+        onSubmitSearch={() => navigation.navigate('QuestBoardTab')}
       />
 
       {loading ? (
         <LoadingView text="Loading dashboard..." />
       ) : (
         <View style={styles.body}>
-          <TrustCard
+          <DashboardHeroCard
+            title={`Welcome to\nTechGuild, ${greetingName}!`}
+            subtitle="Set up your workspace to hire faster"
+            description="Complete these steps to attract verified freelancers and parties."
+            completedCount={completedSteps}
+            totalCount={4}
+            steps={heroSteps}
+            ctaLabel={completedSteps >= 4 ? 'Post a\nQuest' : 'Complete\nprofile'}
+            onPressCta={() =>
+              navigation.navigate(
+                completedSteps >= 4 ? 'CreateQuestWizard' : 'ClientProfileWizard',
+              )
+            }
+          />
+
+          <TrustPointsCard
             points={points}
-            verified={Boolean(profile?.is_verified || profile?.identity_verified)}
+            verified={kycDone}
+            statusLabel={kycDone ? 'Business Verified' : 'Email Verified'}
+            description="Trust Points rise as you verify your company, publish clear quests, and complete milestone payouts."
             onPressHistory={() => setHistoryOpen(true)}
           />
 
           <View style={styles.gridRow}>
-            <MetricCard
+            <FigmaMetricCard
               label="Active Quests"
               value={metrics.active}
-              icon={<Briefcase size={16} color={COLORS.brandBlue} />}
-              onPress={() => navigation.navigate('QuestBoardTab')}
+              subtitle={metrics.active > 0 ? 'Ongoing quests in progress' : "You don't have any active quests yet"}
+              icon={<ClipboardList size={18} color={COLORS.slate500} />}
+              onPress={() => navigation.navigate('ClientActiveQuests')}
             />
-            <MetricCard
+            <FigmaMetricCard
               label="Applications"
               value={metrics.applications}
-              icon={<FileText size={16} color={COLORS.purpleAccent} />}
-              accentColor={COLORS.purpleAccent}
+              subtitle={
+                metrics.applications > 0
+                  ? 'Proposals awaiting review'
+                  : 'Incoming proposals will appear here'
+              }
+              icon={<FileText size={18} color={COLORS.slate500} />}
               onPress={() => navigation.navigate('ClientApplications')}
             />
           </View>
           <View style={styles.gridRow}>
-            <MetricCard
+            <FigmaMetricCard
               label="Total Spent"
               value={formatINR(metrics.spent)}
-              icon={<IndianRupee size={16} color={COLORS.success} />}
-              accentColor={COLORS.success}
+              subtitle={metrics.spent > 0 ? 'Paid across quest milestones' : 'Your spending summary appears here'}
+              icon={<IndianRupee size={18} color={COLORS.slate500} />}
               onPress={() => navigation.navigate('ClientFinance')}
             />
-            <MetricCard
+            <FigmaMetricCard
               label="Completed"
               value={metrics.completed}
-              icon={<CheckCircle2 size={16} color={COLORS.info} />}
-              accentColor={COLORS.info}
+              subtitle={
+                metrics.completed > 0
+                  ? 'Successfully delivered quests'
+                  : 'Completed quests appear here'
+              }
+              icon={<CheckCircle2 size={18} color={COLORS.slate500} />}
+              onPress={() => navigation.navigate('ClientActiveQuests')}
             />
           </View>
 
-          <AppCard style={styles.ctaCard}>
+          <View style={styles.ctaCard}>
             <Text style={styles.ctaTitle}>Post your next quest</Text>
             <Text style={styles.ctaSub}>
-              Define scope, budget, and timeline — receive proposals from verified TechGuild freelancers and parties.
+              Define scope, payment schedule (milestone or 30% advance + 70% completion), and timeline to hire verified talent.
             </Text>
             <PrimaryButton
               title="Create Quest"
               icon={<PlusCircle size={18} color={COLORS.white} />}
               onPress={() => navigation.navigate('CreateQuestWizard')}
-              style={{ marginTop: SPACING.md }}
+              style={styles.ctaBtn}
             />
-          </AppCard>
+          </View>
 
           <SectionHeader
             title="Service Categories"
             actionLabel="View All"
             onAction={() => setCategoriesOpen(true)}
+            style={{ marginTop: SPACING.xs }}
           />
           <View style={styles.chipWrap}>
             {SERVICE_CATEGORIES.slice(0, 6).map((cat) => (
@@ -171,29 +248,32 @@ export const ClientDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
                 title="Active Quests"
                 actionLabel="View All"
                 onAction={() => navigation.navigate('ClientActiveQuests')}
+                style={{ marginTop: SPACING.xs }}
               />
-              {activeQuests.map((q) => (
-                <AppCard
-                  key={q.id}
-                  onPress={() =>
-                    navigation.navigate('ClientQuestDashboard', { questId: q.id, questTitle: q.title })
-                  }
-                >
-                  <View style={styles.modalRow}>
-                    <Text style={[styles.modalLabel, { flex: 1, fontWeight: FONT_WEIGHT.bold }]} numberOfLines={1}>
-                      {q.title}
-                    </Text>
-                    <StatusBadge label={q.status || 'active'} tone={toneForStatus(q.status || 'active')} />
-                  </View>
-                </AppCard>
-              ))}
+              <View style={styles.stackSm}>
+                {activeQuests.map((q) => (
+                  <AppCard
+                    key={q.id}
+                    onPress={() =>
+                      navigation.navigate('ClientQuestDashboard', { questId: q.id, questTitle: q.title })
+                    }
+                  >
+                    <View style={styles.modalRow}>
+                      <Text style={[styles.modalLabel, { flex: 1, fontWeight: FONT_WEIGHT.bold }]} numberOfLines={1}>
+                        {q.title}
+                      </Text>
+                      <StatusBadge label={q.status || 'active'} tone={toneForStatus(q.status || 'active')} />
+                    </View>
+                  </AppCard>
+                ))}
+              </View>
             </>
           ) : null}
 
           <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
             <SecondaryButton
               title="Budget Guide"
-              icon={<IndianRupee size={15} color={COLORS.brandBlue} />}
+              icon={<IndianRupee size={15} color={COLORS.blue} />}
               onPress={() => setBudgetGuideOpen(true)}
               fullWidth={false}
               size="sm"
@@ -201,7 +281,7 @@ export const ClientDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             />
             <SecondaryButton
               title="Help & Support"
-              icon={<HelpCircle size={15} color={COLORS.brandBlue} />}
+              icon={<HelpCircle size={15} color={COLORS.blue} />}
               onPress={() => navigation.navigate('HelpSupport', { role: 'client' })}
               fullWidth={false}
               size="sm"
@@ -209,21 +289,20 @@ export const ClientDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             />
           </View>
 
-          <SectionHeader title="How It Works" />
-          <AppCard style={{ gap: SPACING.sm }}>
+          <AppCard style={styles.howCard}>
+            <Text style={styles.howTitle}>How It Works</Text>
             <Text style={styles.step}>1. Post a quest with clear deliverables and budget.</Text>
             <Text style={styles.step}>2. Review proposals and accept the best freelancer or party.</Text>
-            <Text style={styles.step}>3. Fund milestones in Razorpay escrow and release upon approval.</Text>
+            <Text style={styles.step}>3. Fund milestones or 30% kickoff advance securely and approve completion.</Text>
           </AppCard>
 
-          {!profile?.company_name ? (
-            <TipBanner
-              title="Complete Company Profile"
-              message="Add your company details and hiring preferences to earn +20 Trust Points."
-              actionLabel="Setup Profile"
-              onAction={() => navigation.navigate('ClientProfileWizard')}
-            />
-          ) : null}
+          <FigmaTipBanner
+            message="Verified companies receive higher-ranked proposals and faster quest starts."
+            actionLabel={companyDone ? 'Verify Business' : 'Setup Profile'}
+            onAction={() =>
+              navigation.navigate(companyDone ? 'VerificationHub' : 'ClientProfileWizard')
+            }
+          />
         </View>
       )}
 
@@ -272,14 +351,39 @@ export const ClientDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
 };
 
 const styles = StyleSheet.create({
-  body: { padding: SPACING.lg, gap: SPACING.md },
-  gridRow: { flexDirection: 'row', gap: SPACING.md },
-  ctaCard: { backgroundColor: COLORS.iceBlue, borderColor: COLORS.borderBlue },
-  ctaTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, color: COLORS.deepNavy },
-  ctaSub: { fontSize: FONT_SIZE.xs, color: COLORS.textBody, marginTop: 4, lineHeight: 18 },
+  scrollContent: {
+    padding: 0,
+    paddingBottom: SPACING.xxl,
+  },
+  body: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.xs,
+    gap: SPACING.md,
+  },
+  gridRow: { flexDirection: 'row', gap: SPACING.smMd },
+  stackSm: { gap: SPACING.sm },
+  ctaCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.figmaBorderSubtle,
+    ...SHADOWS.sm,
+  },
+  ctaTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
+  ctaSub: { fontSize: FONT_SIZE.xs, color: COLORS.textGrayMuted, marginTop: 4, lineHeight: 18 },
+  ctaBtn: {
+    marginTop: SPACING.md,
+    backgroundColor: COLORS.blue,
+    borderRadius: RADIUS.xlMd,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xsMd },
+  howCard: { gap: SPACING.xsMd, borderRadius: 18, borderColor: COLORS.figmaBorderSubtle },
+  howTitle: { fontSize: FONT_SIZE.base, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary, marginBottom: 2 },
   step: { fontSize: FONT_SIZE.sm, color: COLORS.textBody, lineHeight: 20 },
-  modalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.borderSoft },
+  modalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.borderSoft },
   modalLabel: { fontSize: FONT_SIZE.sm, color: COLORS.textHeading },
   modalPts: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.brandBlue },
 });
